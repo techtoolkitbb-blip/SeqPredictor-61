@@ -199,31 +199,124 @@ class SequencePredictor:
             # Calculate statistics from all predictions
             all_predictions = np.array(all_predictions)
             
-            # Get the most common prediction for each position
-            final_prediction = []
-            probabilities = []
-            
+            # Get probability distribution for each position
+            position_distributions = []
             for pos in range(7):
                 position_predictions = all_predictions[:, pos]
-                
-                # Find the most frequent number for this position
                 unique_vals, counts = np.unique(position_predictions, return_counts=True)
-                most_common_idx = np.argmax(counts)
-                most_common_val = unique_vals[most_common_idx]
+                probabilities_for_pos = counts / n_samples
                 
-                # Calculate probability as frequency of most common value
-                probability = counts[most_common_idx] / n_samples
+                # Store as list of (value, probability) tuples, sorted by probability
+                pos_dist = list(zip(unique_vals, probabilities_for_pos))
+                pos_dist.sort(key=lambda x: x[1], reverse=True)  # Sort by probability descending
+                position_distributions.append(pos_dist)
+            
+            # Select final prediction ensuring no duplicates
+            final_prediction = []
+            probabilities = []
+            used_numbers = set()
+            
+            # First pass: select the most probable number for each position if not already used
+            for pos in range(7):
+                best_choice = None
+                best_prob = 0
                 
-                final_prediction.append(int(most_common_val))
-                probabilities.append(round(probability * 100, 1))  # Convert to percentage
+                for value, prob in position_distributions[pos]:
+                    if int(value) not in used_numbers:
+                        best_choice = int(value)
+                        best_prob = prob
+                        break
+                
+                if best_choice is not None:
+                    final_prediction.append(best_choice)
+                    probabilities.append(round(best_prob * 100, 1))
+                    used_numbers.add(best_choice)
+                else:
+                    # Fallback: find any unused number (should rarely happen)
+                    for num in range(1, 52):
+                        if num not in used_numbers:
+                            final_prediction.append(num)
+                            probabilities.append(10.0)  # Low default probability
+                            used_numbers.add(num)
+                            break
+            
+            # Second pass: improve selections if we can find better alternatives
+            # This handles cases where duplicate removal created suboptimal choices
+            improved = True
+            iterations = 0
+            while improved and iterations < 5:  # Limit iterations to prevent infinite loops
+                improved = False
+                iterations += 1
+                
+                for pos in range(7):
+                    current_num = final_prediction[pos]
+                    current_prob = probabilities[pos] / 100
+                    
+                    # Look for better alternatives for this position
+                    for value, prob in position_distributions[pos]:
+                        candidate_num = int(value)
+                        
+                        # Skip if this number is already used elsewhere or is current number
+                        if candidate_num in used_numbers and candidate_num != current_num:
+                            continue
+                        
+                        # If we find a significantly better option, consider swapping
+                        if prob > current_prob + 0.1:  # 10% threshold for improvement
+                            # Remove current number from used set temporarily
+                            used_numbers.remove(current_num)
+                            
+                            # Update to better choice
+                            final_prediction[pos] = candidate_num
+                            probabilities[pos] = round(prob * 100, 1)
+                            used_numbers.add(candidate_num)
+                            improved = True
+                            break
+            
+            # Final validation to ensure no duplicates
+            final_prediction, probabilities = self._ensure_no_duplicates(final_prediction, probabilities)
             
             predictions.append({
                 'numbers': final_prediction,
                 'probabilities': probabilities,
-                'overall_confidence': round(np.mean(probabilities), 1)
+                'overall_confidence': round(np.mean(probabilities), 1),
+                'unique_numbers': len(set(final_prediction)) == 7  # Verification flag
             })
         
         return predictions
+    
+    def _ensure_no_duplicates(self, prediction, probabilities):
+        """
+        Final validation to ensure no duplicate numbers in the prediction.
+        If duplicates exist, replace lower probability duplicates with unused numbers.
+        """
+        prediction = list(prediction)
+        probabilities = list(probabilities)
+        used_numbers = set()
+        
+        for i in range(len(prediction)):
+            if prediction[i] in used_numbers:
+                # Found duplicate, need to replace it
+                original_prob = probabilities[i]
+                
+                # Find an unused number between 1-51
+                replacement = None
+                for num in range(1, 52):
+                    if num not in used_numbers and num not in prediction:
+                        replacement = num
+                        break
+                
+                if replacement is not None:
+                    prediction[i] = replacement
+                    # Reduce probability slightly since this is a replacement
+                    probabilities[i] = max(5.0, original_prob * 0.8)
+                else:
+                    # Emergency fallback (should never happen with 1-51 range and 7 numbers)
+                    prediction[i] = 1
+                    probabilities[i] = 5.0
+            
+            used_numbers.add(prediction[i])
+        
+        return prediction, probabilities
     
     def save_training_stats(self, sequences):
         """

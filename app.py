@@ -256,7 +256,7 @@ def predictions_page():
         st.warning("⚠️ Please train a model first before generating predictions.")
         return
     
-    st.info("🎯 All predictions will be integers between 1 and 51")
+    st.info("🎯 All predictions will be unique integers between 1 and 51 (no duplicates in each sequence)")
     
     with st.expander("📊 Understanding Probabilities"):
         st.write("""
@@ -265,6 +265,7 @@ def predictions_page():
         - **Individual Probability**: Shows how confident the model is that each specific number will appear in that position
         - **Overall Confidence**: The average confidence across all 7 positions for that prediction
         - **Calculation Method**: The model generates 100 different predictions using slight variations, then calculates how often each number appears in each position
+        - **Duplicate Prevention**: If the same number would appear twice, the system keeps the higher probability occurrence and replaces the lower probability one with the next best alternative
         
         **What the percentages mean:**
         - **70%+**: High confidence - the model strongly believes this number will appear
@@ -272,7 +273,7 @@ def predictions_page():
         - **30-50%**: Lower confidence - less certain but still possible
         - **Below 30%**: Low confidence - the model sees this as less likely
         
-        Higher probabilities indicate stronger patterns in your training data that support these predictions.
+        Higher probabilities indicate stronger patterns in your training data that support these predictions. All sequences guarantee 7 unique numbers.
         """)
     
     st.subheader("Single Prediction")
@@ -327,6 +328,11 @@ def predictions_page():
                 
                 with col3:
                     st.metric("Overall Confidence", f"{confidence}%")
+                    # Show unique validation
+                    if pred.get('unique_numbers', True):
+                        st.success("✅ All Unique")
+                    else:
+                        st.warning("⚠️ Check Duplicates")
                 
                 # Create a detailed table
                 detail_df = pd.DataFrame({

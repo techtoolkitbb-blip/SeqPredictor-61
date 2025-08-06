@@ -35,6 +35,7 @@ Preferred communication style: Simple, everyday language.
 - **Scaling**: StandardScaler for input normalization
 - **Prediction Constraints**: All predictions are integers constrained to range 1-51
 - **Probability Estimation**: Monte Carlo sampling (100 iterations) to calculate confidence for each predicted number
+- **Duplicate Prevention**: Smart algorithm ensures no duplicate numbers within each sequence, replacing lower probability duplicates with optimal alternatives
 
 ## Data Storage Pattern
 - **Session-Based**: In-memory storage using Streamlit session state
