@@ -46,9 +46,10 @@ class SequencePredictor:
                 y.append(data[i + 1])
             else:
                 # For the last sequence, create a synthetic target
-                # by applying small random variations
+                # by applying small random variations within 1-51 range
                 noise = np.random.normal(0, np.std(seq) * 0.1, 7)
                 synthetic_target = seq + noise
+                synthetic_target = np.clip(synthetic_target, 1, 51)
                 y.append(synthetic_target)
         
         # Additional data augmentation: create variations
@@ -57,7 +58,9 @@ class SequencePredictor:
             for _ in range(2):  # Create 2 variations per sequence
                 perturbation = np.random.normal(0, np.std(seq) * 0.05, 7)
                 X.append(seq)
-                y.append(seq + perturbation)
+                varied_seq = seq + perturbation
+                varied_seq = np.clip(varied_seq, 1, 51)  # Ensure within 1-51 range
+                y.append(varied_seq)
         
         return np.array(X), np.array(y)
     
@@ -164,13 +167,14 @@ class SequencePredictor:
             mean_vals = self.training_stats['mean']
             std_vals = self.training_stats['std']
         else:
-            # Default values if no training stats available
-            mean_vals = np.array([10, 15, 20, 25, 30, 35, 40])
-            std_vals = np.array([5, 5, 5, 5, 5, 5, 5])
+            # Default values if no training stats available (range 1-51)
+            mean_vals = np.array([15, 20, 25, 30, 35, 40, 45])
+            std_vals = np.array([8, 8, 8, 8, 8, 8, 8])
         
         for _ in range(n_predictions):
-            # Generate a seed sequence based on learned patterns
+            # Generate a seed sequence based on learned patterns, constrained to 1-51
             seed_sequence = np.random.normal(mean_vals, std_vals)
+            seed_sequence = np.clip(seed_sequence, 1, 51)
             
             # Scale the seed sequence
             seed_scaled = self.scaler.transform(seed_sequence.reshape(1, -1))
@@ -178,8 +182,9 @@ class SequencePredictor:
             # Generate prediction
             prediction = self.model.predict(seed_scaled)[0]
             
-            # Round to reasonable precision and ensure positive values
-            prediction = np.round(np.maximum(prediction, 0), 2)
+            # Round to integers and ensure values are between 1 and 51
+            prediction = np.round(prediction)
+            prediction = np.clip(prediction, 1, 51).astype(int)
             
             predictions.append(prediction.tolist())
         

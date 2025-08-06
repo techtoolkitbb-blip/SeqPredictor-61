@@ -45,12 +45,13 @@ def data_entry_page():
     st.header("📝 Manual Data Entry")
     
     st.write("Enter 7 numbers for each sequence (separated by commas or spaces)")
+    st.info("📋 Numbers should be between 1 and 51 for optimal predictions")
     
     # Manual data entry
     with st.form("data_entry_form"):
         sequence_input = st.text_input(
             "Enter 7 numbers:",
-            placeholder="e.g., 1, 2, 3, 4, 5, 6, 7 or 1 2 3 4 5 6 7"
+            placeholder="e.g., 7, 12, 23, 31, 42, 48, 51 or 5 15 25 35 45 50 2"
         )
         submitted = st.form_submit_button("Add Sequence")
         
@@ -70,7 +71,7 @@ def data_entry_page():
     with st.form("bulk_entry_form"):
         bulk_input = st.text_area(
             "Enter multiple sequences (one per line):",
-            placeholder="1, 2, 3, 4, 5, 6, 7\n8, 9, 10, 11, 12, 13, 14\n...",
+            placeholder="7, 12, 23, 31, 42, 48, 51\n5, 15, 25, 35, 45, 50, 2\n3, 18, 29, 33, 41, 47, 49\n...",
             height=150
         )
         bulk_submitted = st.form_submit_button("Add All Sequences")
@@ -134,13 +135,13 @@ def data_upload_page():
     # Sample CSV download
     st.subheader("📋 Sample CSV Format")
     sample_data = pd.DataFrame({
-        'col1': [1, 8, 15],
-        'col2': [2, 9, 16], 
-        'col3': [3, 10, 17],
-        'col4': [4, 11, 18],
-        'col5': [5, 12, 19],
-        'col6': [6, 13, 20],
-        'col7': [7, 14, 21]
+        'col1': [7, 5, 3],
+        'col2': [12, 15, 18], 
+        'col3': [23, 25, 29],
+        'col4': [31, 35, 33],
+        'col5': [42, 45, 41],
+        'col6': [48, 50, 47],
+        'col7': [51, 2, 49]
     })
     
     st.dataframe(sample_data)
@@ -254,6 +255,8 @@ def predictions_page():
     if not st.session_state.model_trained:
         st.warning("⚠️ Please train a model first before generating predictions.")
         return
+    
+    st.info("🎯 All predictions will be integers between 1 and 51")
     
     st.subheader("Single Prediction")
     
