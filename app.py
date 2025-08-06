@@ -258,6 +258,23 @@ def predictions_page():
     
     st.info("🎯 All predictions will be integers between 1 and 51")
     
+    with st.expander("📊 Understanding Probabilities"):
+        st.write("""
+        **How Probabilities Work:**
+        
+        - **Individual Probability**: Shows how confident the model is that each specific number will appear in that position
+        - **Overall Confidence**: The average confidence across all 7 positions for that prediction
+        - **Calculation Method**: The model generates 100 different predictions using slight variations, then calculates how often each number appears in each position
+        
+        **What the percentages mean:**
+        - **70%+**: High confidence - the model strongly believes this number will appear
+        - **50-70%**: Moderate confidence - reasonable likelihood based on patterns
+        - **30-50%**: Lower confidence - less certain but still possible
+        - **Below 30%**: Low confidence - the model sees this as less likely
+        
+        Higher probabilities indicate stronger patterns in your training data that support these predictions.
+        """)
+    
     st.subheader("Single Prediction")
     
     col1, col2 = st.columns([2, 1])
@@ -283,21 +300,83 @@ def predictions_page():
     
     # Display predictions
     if st.session_state.predictions:
-        st.subheader("📈 Generated Predictions")
+        st.subheader("📈 Generated Predictions with Probabilities")
         
-        predictions_df = pd.DataFrame(st.session_state.predictions)
-        predictions_df.columns = [f'Num {i+1}' for i in range(7)]
-        predictions_df.index = [f'Prediction {i+1}' for i in range(len(predictions_df))]
+        # Create a more detailed display
+        for idx, pred in enumerate(st.session_state.predictions):
+            st.subheader(f"Prediction {idx + 1}")
+            
+            # Check if this is new format with probabilities
+            if isinstance(pred, dict) and 'numbers' in pred:
+                numbers = pred['numbers']
+                probabilities = pred['probabilities']
+                confidence = pred['overall_confidence']
+                
+                # Display numbers with probabilities
+                col1, col2, col3 = st.columns([2, 2, 1])
+                
+                with col1:
+                    st.write("**Numbers:**")
+                    numbers_str = " - ".join([str(num) for num in numbers])
+                    st.write(f"**{numbers_str}**")
+                
+                with col2:
+                    st.write("**Individual Probabilities:**")
+                    prob_str = " - ".join([f"{prob}%" for prob in probabilities])
+                    st.write(prob_str)
+                
+                with col3:
+                    st.metric("Overall Confidence", f"{confidence}%")
+                
+                # Create a detailed table
+                detail_df = pd.DataFrame({
+                    'Position': [f'Pos {i+1}' for i in range(7)],
+                    'Number': numbers,
+                    'Probability': [f"{prob}%" for prob in probabilities]
+                })
+                st.dataframe(detail_df, use_container_width=True, hide_index=True)
+                
+            else:
+                # Legacy format - just numbers
+                if isinstance(pred, list) and len(pred) == 7:
+                    numbers_str = " - ".join([str(num) for num in pred])
+                    st.write(f"**Numbers:** {numbers_str}")
+                    st.info("⚠️ No probability data available for this prediction")
+            
+            st.divider()
         
-        st.dataframe(predictions_df, use_container_width=True)
+        # Summary table for download
+        st.subheader("📋 Summary Table")
+        summary_data = []
+        for idx, pred in enumerate(st.session_state.predictions):
+            if isinstance(pred, dict) and 'numbers' in pred:
+                row = {'Prediction': f'Prediction {idx + 1}'}
+                for i, (num, prob) in enumerate(zip(pred['numbers'], pred['probabilities'])):
+                    row[f'Num_{i+1}'] = num
+                    row[f'Prob_{i+1}'] = f"{prob}%"
+                row['Overall_Confidence'] = f"{pred['overall_confidence']}%"
+                summary_data.append(row)
+            else:
+                # Legacy format
+                if isinstance(pred, list) and len(pred) == 7:
+                    row = {'Prediction': f'Prediction {idx + 1}'}
+                    for i, num in enumerate(pred):
+                        row[f'Num_{i+1}'] = num
+                        row[f'Prob_{i+1}'] = "N/A"
+                    row['Overall_Confidence'] = "N/A"
+                    summary_data.append(row)
+        
+        if summary_data:
+            summary_df = pd.DataFrame(summary_data)
+            st.dataframe(summary_df, use_container_width=True)
         
         # Download predictions
         csv_buffer = io.StringIO()
-        predictions_df.to_csv(csv_buffer, index=True)
+        summary_df.to_csv(csv_buffer, index=False)
         st.download_button(
-            label="📥 Download Predictions CSV",
+            label="📥 Download Predictions with Probabilities CSV",
             data=csv_buffer.getvalue(),
-            file_name="predictions.csv",
+            file_name="predictions_with_probabilities.csv",
             mime="text/csv"
         )
         

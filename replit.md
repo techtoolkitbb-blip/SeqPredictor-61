@@ -1,6 +1,6 @@
 # Overview
 
-This is a Streamlit web application that implements a machine learning system for predicting and analyzing 7-number sequences. The application allows users to input training data manually or via CSV upload, train various ML models on this data, generate predictions, and visualize the results. The system is designed for pattern recognition in numeric sequences, with predictions constrained to integers between 1 and 51, making it suitable for lottery number analysis, time series prediction, or other sequential data patterns within this range.
+This is a Streamlit web application that implements a machine learning system for predicting and analyzing 7-number sequences. The application allows users to input training data manually or via CSV upload, train various ML models on this data, generate predictions with probability estimates, and visualize the results. The system is designed for pattern recognition in numeric sequences, with predictions constrained to integers between 1 and 51, making it suitable for lottery number analysis, time series prediction, or other sequential data patterns within this range.
 
 # User Preferences
 
@@ -34,6 +34,7 @@ Preferred communication style: Simple, everyday language.
 - **Feature Engineering**: Statistical variations and synthetic target generation
 - **Scaling**: StandardScaler for input normalization
 - **Prediction Constraints**: All predictions are integers constrained to range 1-51
+- **Probability Estimation**: Monte Carlo sampling (100 iterations) to calculate confidence for each predicted number
 
 ## Data Storage Pattern
 - **Session-Based**: In-memory storage using Streamlit session state

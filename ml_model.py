@@ -123,6 +123,9 @@ class SequencePredictor:
             
             self.is_trained = True
             
+            # Save training statistics for better prediction generation
+            self.save_training_stats(sequences)
+            
             # Prepare results
             results = {
                 'train_score': train_score,
@@ -155,7 +158,7 @@ class SequencePredictor:
     
     def predict(self, n_predictions=1):
         """
-        Generate new sequence predictions.
+        Generate new sequence predictions with probability estimates.
         """
         if not self.is_trained:
             raise ValueError("Model must be trained before making predictions")
@@ -172,21 +175,53 @@ class SequencePredictor:
             std_vals = np.array([8, 8, 8, 8, 8, 8, 8])
         
         for _ in range(n_predictions):
-            # Generate a seed sequence based on learned patterns, constrained to 1-51
-            seed_sequence = np.random.normal(mean_vals, std_vals)
-            seed_sequence = np.clip(seed_sequence, 1, 51)
+            # Generate multiple seed sequences to estimate variance
+            n_samples = 100  # Number of samples for probability estimation
+            all_predictions = []
             
-            # Scale the seed sequence
-            seed_scaled = self.scaler.transform(seed_sequence.reshape(1, -1))
+            for _ in range(n_samples):
+                # Generate a seed sequence based on learned patterns, constrained to 1-51
+                seed_sequence = np.random.normal(mean_vals, std_vals)
+                seed_sequence = np.clip(seed_sequence, 1, 51)
+                
+                # Scale the seed sequence
+                seed_scaled = self.scaler.transform(seed_sequence.reshape(1, -1))
+                
+                # Generate prediction
+                raw_prediction = self.model.predict(seed_scaled)[0]
+                
+                # Round to integers and ensure values are between 1 and 51
+                prediction = np.round(raw_prediction)
+                prediction = np.clip(prediction, 1, 51).astype(int)
+                
+                all_predictions.append(prediction)
             
-            # Generate prediction
-            prediction = self.model.predict(seed_scaled)[0]
+            # Calculate statistics from all predictions
+            all_predictions = np.array(all_predictions)
             
-            # Round to integers and ensure values are between 1 and 51
-            prediction = np.round(prediction)
-            prediction = np.clip(prediction, 1, 51).astype(int)
+            # Get the most common prediction for each position
+            final_prediction = []
+            probabilities = []
             
-            predictions.append(prediction.tolist())
+            for pos in range(7):
+                position_predictions = all_predictions[:, pos]
+                
+                # Find the most frequent number for this position
+                unique_vals, counts = np.unique(position_predictions, return_counts=True)
+                most_common_idx = np.argmax(counts)
+                most_common_val = unique_vals[most_common_idx]
+                
+                # Calculate probability as frequency of most common value
+                probability = counts[most_common_idx] / n_samples
+                
+                final_prediction.append(int(most_common_val))
+                probabilities.append(round(probability * 100, 1))  # Convert to percentage
+            
+            predictions.append({
+                'numbers': final_prediction,
+                'probabilities': probabilities,
+                'overall_confidence': round(np.mean(probabilities), 1)
+            })
         
         return predictions
     
