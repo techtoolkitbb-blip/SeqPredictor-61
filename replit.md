@@ -12,7 +12,7 @@ Preferred communication style: Simple, everyday language.
 - **Framework**: Streamlit for web interface
 - **Navigation**: Multi-page application with sidebar navigation
 - **State Management**: Session state for persistent data across page interactions
-- **Pages**: Data Entry, Data Upload, Model Training, Predictions, Data Visualization
+- **Pages**: Data Entry, Data Upload, Model Training, Predictions, Results Checker, Data Visualization
 
 ## Backend Architecture
 - **Modular Design**: Three core modules handling different responsibilities
@@ -36,6 +36,7 @@ Preferred communication style: Simple, everyday language.
 - **Prediction Constraints**: All predictions are integers constrained to range 1-51
 - **Probability Estimation**: Monte Carlo sampling (100 iterations) to calculate confidence for each predicted number
 - **Duplicate Prevention**: Smart algorithm ensures no duplicate numbers within each sequence, replacing lower probability duplicates with optimal alternatives
+- **Results Analysis**: Comprehensive comparison system between actual results and predictions with match highlighting and performance statistics
 
 ## Data Storage Pattern
 - **Session-Based**: In-memory storage using Streamlit session state

@@ -27,7 +27,7 @@ def main():
     st.sidebar.title("Navigation")
     page = st.sidebar.selectbox(
         "Choose a page:",
-        ["Data Entry", "Data Upload", "Model Training", "Predictions", "Data Visualization"]
+        ["Data Entry", "Data Upload", "Model Training", "Predictions", "Results Checker", "Data Visualization"]
     )
     
     if page == "Data Entry":
@@ -38,6 +38,8 @@ def main():
         model_training_page()
     elif page == "Predictions":
         predictions_page()
+    elif page == "Results Checker":
+        results_checker_page()
     elif page == "Data Visualization":
         visualization_page()
 
@@ -390,6 +392,136 @@ def predictions_page():
             st.session_state.predictions = []
             st.rerun()
 
+def results_checker_page():
+    st.header("🎯 Results Checker")
+    
+    st.write("Compare your actual results with predictions to see how well the model performed.")
+    
+    # Input for actual results
+    st.subheader("📋 Enter Your Actual Results")
+    with st.form("results_input_form"):
+        actual_results = st.text_input(
+            "Enter your 7 winning numbers:",
+            placeholder="e.g., 7, 12, 23, 31, 42, 48, 51",
+            help="Enter exactly 7 numbers between 1 and 51"
+        )
+        results_submitted = st.form_submit_button("Set Actual Results")
+        
+        if results_submitted and actual_results:
+            try:
+                # Parse the actual results
+                actual_sequence = st.session_state.data_handler.parse_sequence_input(actual_results)
+                if actual_sequence:
+                    st.session_state.actual_results = actual_sequence
+                    st.success(f"✅ Actual results set: {actual_sequence}")
+                    st.rerun()
+            except Exception as e:
+                st.error(f"❌ Error parsing results: {str(e)}")
+    
+    # Display current actual results
+    if hasattr(st.session_state, 'actual_results') and st.session_state.actual_results:
+        st.info(f"📊 Current actual results: {' - '.join(map(str, st.session_state.actual_results))}")
+    
+    # Upload predictions CSV
+    st.subheader("📁 Upload Predictions CSV")
+    uploaded_predictions = st.file_uploader(
+        "Upload your predictions CSV file",
+        type="csv",
+        help="Upload the CSV file you downloaded from the Predictions page"
+    )
+    
+    if uploaded_predictions is not None:
+        try:
+            # Read the predictions CSV
+            predictions_df = pd.read_csv(uploaded_predictions)
+            
+            st.write("Preview of uploaded predictions:")
+            st.dataframe(predictions_df.head())
+            
+            # Check if we have actual results to compare
+            if hasattr(st.session_state, 'actual_results') and st.session_state.actual_results:
+                st.subheader("🔍 Results Analysis")
+                
+                # Analyze the predictions
+                analysis_results = analyze_predictions(predictions_df, st.session_state.actual_results)
+                
+                # Display summary statistics
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Total Predictions", analysis_results['total_predictions'])
+                with col2:
+                    st.metric("Best Match", f"{analysis_results['best_match']} numbers")
+                with col3:
+                    st.metric("Average Matches", f"{analysis_results['avg_matches']:.1f}")
+                with col4:
+                    if analysis_results['perfect_match']:
+                        st.metric("Perfect Match", "YES! 🎉")
+                    else:
+                        st.metric("Perfect Match", "No")
+                
+                # Display detailed results table
+                st.subheader("📋 Detailed Comparison")
+                
+                results_table = create_results_table(predictions_df, st.session_state.actual_results)
+                
+                # Style the dataframe to highlight matches
+                styled_df = style_results_table(results_table)
+                st.dataframe(styled_df, use_container_width=True)
+                
+                # Show best performing predictions
+                if analysis_results['best_predictions']:
+                    st.subheader("🏆 Best Performing Predictions")
+                    for i, (idx, matches, sequence, confidence) in enumerate(analysis_results['best_predictions'][:5]):
+                        with st.expander(f"Prediction {idx} - {matches} matches ({confidence}% confidence)"):
+                            col1, col2 = st.columns(2)
+                            with col1:
+                                st.write("**Predicted Numbers:**")
+                                pred_str = " - ".join([str(num) for num in sequence])
+                                st.write(pred_str)
+                            with col2:
+                                st.write("**Matches:**")
+                                actual_set = set(st.session_state.actual_results)
+                                matches_list = [num for num in sequence if num in actual_set]
+                                if matches_list:
+                                    st.write(" - ".join([str(num) for num in matches_list]))
+                                else:
+                                    st.write("No matches")
+                
+                # Download detailed results
+                csv_buffer = io.StringIO()
+                results_table.to_csv(csv_buffer, index=False)
+                st.download_button(
+                    label="📥 Download Results Analysis CSV",
+                    data=csv_buffer.getvalue(),
+                    file_name="results_analysis.csv",
+                    mime="text/csv"
+                )
+                
+            else:
+                st.warning("⚠️ Please enter your actual results first to perform the comparison.")
+                
+        except Exception as e:
+            st.error(f"❌ Error processing predictions file: {str(e)}")
+    
+    # Instructions
+    with st.expander("📖 How to Use Results Checker"):
+        st.write("""
+        **Step 1:** Enter your actual winning numbers (7 numbers between 1-51)
+        
+        **Step 2:** Upload the predictions CSV file you downloaded from the Predictions page
+        
+        **Step 3:** Review the analysis to see:
+        - How many numbers matched in each prediction
+        - Which prediction performed best
+        - Overall statistics across all predictions
+        - Detailed comparison table with highlighted matches
+        
+        **Color Coding:**
+        - 🟢 Green: Numbers that matched your actual results
+        - ⚪ White: Numbers that didn't match
+        - Numbers are highlighted to make matches easy to spot
+        """)
+
 def visualization_page():
     st.header("📊 Data Visualization")
     
@@ -464,6 +596,139 @@ def visualization_page():
             yaxis_title="Value"
         )
         st.plotly_chart(fig_lines, use_container_width=True)
+
+def analyze_predictions(predictions_df, actual_results):
+    """
+    Analyze predictions against actual results and return statistics.
+    """
+    actual_set = set(actual_results)
+    total_predictions = len(predictions_df)
+    
+    matches_per_prediction = []
+    best_predictions = []
+    
+    for idx, row in predictions_df.iterrows():
+        # Extract prediction numbers (handling both formats)
+        prediction_numbers = []
+        
+        # Try to extract numbers from columns
+        if 'Num_1' in row:
+            # New format with probabilities
+            for i in range(1, 8):
+                col_name = f'Num_{i}'
+                if col_name in row:
+                    prediction_numbers.append(int(row[col_name]))
+        else:
+            # Legacy format or other format
+            # Look for number columns
+            for col in predictions_df.columns:
+                if col.startswith('col') or col.startswith('Num '):
+                    try:
+                        prediction_numbers.append(int(row[col]))
+                    except:
+                        continue
+        
+        if len(prediction_numbers) >= 7:
+            prediction_numbers = prediction_numbers[:7]  # Take first 7
+            matches = len(set(prediction_numbers) & actual_set)
+            matches_per_prediction.append(matches)
+            
+            # Get confidence if available
+            confidence = row.get('Overall_Confidence', 'N/A')
+            if confidence != 'N/A' and isinstance(confidence, str) and confidence.endswith('%'):
+                confidence = confidence[:-1]  # Remove % sign
+            
+            best_predictions.append((idx + 1, matches, prediction_numbers, confidence))
+    
+    # Sort by number of matches (descending)
+    best_predictions.sort(key=lambda x: x[1], reverse=True)
+    
+    avg_matches = sum(matches_per_prediction) / len(matches_per_prediction) if matches_per_prediction else 0
+    best_match = max(matches_per_prediction) if matches_per_prediction else 0
+    perfect_match = any(matches == 7 for matches in matches_per_prediction)
+    
+    return {
+        'total_predictions': total_predictions,
+        'avg_matches': avg_matches,
+        'best_match': best_match,
+        'perfect_match': perfect_match,
+        'best_predictions': best_predictions,
+        'matches_per_prediction': matches_per_prediction
+    }
+
+def create_results_table(predictions_df, actual_results):
+    """
+    Create a detailed results table with match indicators.
+    """
+    actual_set = set(actual_results)
+    results_data = []
+    
+    for idx, row in predictions_df.iterrows():
+        result_row = {'Prediction': f'Prediction {idx + 1}'}
+        
+        # Extract prediction numbers
+        prediction_numbers = []
+        if 'Num_1' in row:
+            # New format with probabilities
+            for i in range(1, 8):
+                col_name = f'Num_{i}'
+                if col_name in row:
+                    prediction_numbers.append(int(row[col_name]))
+        else:
+            # Try other formats
+            for col in predictions_df.columns:
+                if col.startswith('col') or col.startswith('Num '):
+                    try:
+                        prediction_numbers.append(int(row[col]))
+                    except:
+                        continue
+        
+        # Add numbers and match indicators
+        matches = 0
+        for i, num in enumerate(prediction_numbers[:7]):
+            result_row[f'Num_{i+1}'] = num
+            if num in actual_set:
+                result_row[f'Match_{i+1}'] = '✅'
+                matches += 1
+            else:
+                result_row[f'Match_{i+1}'] = ''
+        
+        result_row['Total_Matches'] = matches
+        result_row['Match_Percentage'] = f"{(matches/7)*100:.1f}%"
+        
+        # Add confidence if available
+        confidence = row.get('Overall_Confidence', 'N/A')
+        result_row['Confidence'] = confidence
+        
+        results_data.append(result_row)
+    
+    return pd.DataFrame(results_data)
+
+def style_results_table(results_df):
+    """
+    Apply styling to highlight matches in the results table.
+    """
+    def highlight_matches(val):
+        if val == '✅':
+            return 'background-color: #90EE90; color: black; font-weight: bold'
+        return ''
+    
+    def highlight_numbers(row):
+        styles = [''] * len(row)
+        for i in range(1, 8):
+            num_col = f'Num_{i}'
+            match_col = f'Match_{i}'
+            if match_col in row and row[match_col] == '✅':
+                num_idx = row.index.get_loc(num_col) if num_col in row.index else None
+                if num_idx is not None:
+                    styles[num_idx] = 'background-color: #90EE90; color: black; font-weight: bold'
+        return styles
+    
+    # Apply styling
+    styled_df = results_df.style.applymap(highlight_matches)
+    styled_df = styled_df.apply(highlight_numbers, axis=1)
+    
+    return styled_df
 
 def display_current_data():
     if st.session_state.training_data:
