@@ -258,24 +258,24 @@ def predictions_page():
         st.warning("⚠️ Please train a model first before generating predictions.")
         return
     
-    st.info("🎯 All predictions will be unique integers between 1 and 51 (no duplicates in each sequence)")
+    st.info("🎯 All predictions will be unique integers between 1 and 52 (no duplicates in each sequence). Model generates 7 numbers then selects the 6 highest probability ones. Each position has minimum 25% confidence.")
     
     with st.expander("📊 Understanding Probabilities"):
         st.write("""
         **How Probabilities Work:**
         
         - **Individual Probability**: Shows how confident the model is that each specific number will appear in that position
-        - **Overall Confidence**: The average confidence across all 7 positions for that prediction
+        - **Overall Confidence**: The average confidence across all 6 selected positions for that prediction
         - **Calculation Method**: The model generates 100 different predictions using slight variations, then calculates how often each number appears in each position
         - **Duplicate Prevention**: If the same number would appear twice, the system keeps the higher probability occurrence and replaces the lower probability one with the next best alternative
         
         **What the percentages mean:**
         - **70%+**: High confidence - the model strongly believes this number will appear
         - **50-70%**: Moderate confidence - reasonable likelihood based on patterns
-        - **30-50%**: Lower confidence - less certain but still possible
-        - **Below 30%**: Low confidence - the model sees this as less likely
+        - **25-50%**: Lower confidence - meets minimum threshold but less certain
+        - **Below 25%**: Numbers below this threshold are filtered out
         
-        Higher probabilities indicate stronger patterns in your training data that support these predictions. All sequences guarantee 7 unique numbers.
+        The model generates 7 numbers with minimum 25% confidence, then selects the 6 highest probability ones. All sequences guarantee 6 unique numbers.
         """)
     
     st.subheader("Single Prediction")
@@ -286,7 +286,7 @@ def predictions_page():
         num_predictions = st.slider(
             "Number of predictions to generate:",
             min_value=1,
-            max_value=20,
+            max_value=50,
             value=5
         )
     
@@ -338,7 +338,7 @@ def predictions_page():
                 
                 # Create a detailed table
                 detail_df = pd.DataFrame({
-                    'Position': [f'Pos {i+1}' for i in range(7)],
+                    'Position': [f'Pos {i+1}' for i in range(len(numbers))],
                     'Number': numbers,
                     'Probability': [f"{prob}%" for prob in probabilities]
                 })
@@ -352,6 +352,53 @@ def predictions_page():
                     st.info("⚠️ No probability data available for this prediction")
             
             st.divider()
+        
+        # Prediction Summary Statistics
+        st.subheader("📊 Prediction Summary Statistics")
+        
+        if st.session_state.model and hasattr(st.session_state.model, 'get_prediction_summary'):
+            summary_stats = st.session_state.model.get_prediction_summary(st.session_state.predictions)
+            
+            if summary_stats:
+                col1, col2, col3 = st.columns(3)
+                
+                with col1:
+                    st.metric("Total Predictions", summary_stats['total_predictions'])
+                
+                with col2:
+                    st.metric("Unique Numbers Used", summary_stats['unique_numbers_used'])
+                
+                with col3:
+                    st.metric("Number Range", "1-52")
+                
+                st.markdown("---")
+                
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    st.subheader("🔥 Most Occurring Numbers")
+                    if summary_stats['most_occurring']:
+                        most_occurring_df = pd.DataFrame(
+                            summary_stats['most_occurring'],
+                            columns=['Number', 'Occurrences']
+                        )
+                        most_occurring_df['Percentage'] = round(
+                            (most_occurring_df['Occurrences'] / summary_stats['total_predictions']) * 100, 1
+                        )
+                        st.dataframe(most_occurring_df, use_container_width=True, hide_index=True)
+                    else:
+                        st.info("No data available")
+                
+                with col2:
+                    st.subheader("⭐ Highest Average Probability")
+                    if summary_stats['highest_probability']:
+                        highest_prob_df = pd.DataFrame(
+                            summary_stats['highest_probability'],
+                            columns=['Number', 'Avg Probability (%)']
+                        )
+                        st.dataframe(highest_prob_df, use_container_width=True, hide_index=True)
+                    else:
+                        st.info("No data available")
         
         # Summary table for download
         st.subheader("📋 Summary Table")
@@ -396,7 +443,7 @@ def predictions_page():
                         export_data.append(row)
                 
                 headers = ['PredID']
-                for i in range(1, 8):
+                for i in range(1, 7):  # Changed from 8 to 7 for 6 numbers
                     headers.extend([f'Num{i}', f'Prob{i}'])
                 
                 export_df = pd.DataFrame(export_data, columns=headers)

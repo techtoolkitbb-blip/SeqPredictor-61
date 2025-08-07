@@ -5,7 +5,7 @@ from typing import List, Optional
 
 class DataHandler:
     def __init__(self):
-        self.valid_sequence_length = 7
+        self.valid_sequence_length = 7  # Input training data still uses 7 numbers
     
     def parse_sequence_input(self, input_string: str) -> Optional[List[float]]:
         """

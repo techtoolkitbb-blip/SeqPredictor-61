@@ -33,9 +33,12 @@ Preferred communication style: Simple, everyday language.
 - **Data Preparation**: Sliding window approach for sequence pattern learning
 - **Feature Engineering**: Statistical variations and synthetic target generation
 - **Scaling**: StandardScaler for input normalization
-- **Prediction Constraints**: All predictions are integers constrained to range 1-51
+- **Prediction Constraints**: All predictions are integers constrained to range 1-52
 - **Probability Estimation**: Monte Carlo sampling (100 iterations) to calculate confidence for each predicted number
+- **Minimum Confidence**: Each position requires minimum 25% probability confidence
+- **7-to-6 Selection**: Model generates 7 numbers then selects the 6 highest probability ones
 - **Duplicate Prevention**: Smart algorithm ensures no duplicate numbers within each sequence, replacing lower probability duplicates with optimal alternatives
+- **Summary Analytics**: Analysis of most occurring numbers and highest probability numbers across all predictions
 - **Results Analysis**: Comprehensive comparison system between actual results and predictions with match highlighting and performance statistics
 
 ## Data Storage Pattern
