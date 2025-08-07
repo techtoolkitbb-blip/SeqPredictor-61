@@ -49,7 +49,7 @@ class SequencePredictor:
                 y.append(data[i + 1])
             else:
                 # For the last sequence, create a synthetic target
-                # by applying small random variations within 1-51 range
+                # by applying small random variations within 1-52 range
                 noise = np.random.normal(0, np.std(seq) * 0.1, 7)
                 synthetic_target = seq + noise
                 synthetic_target = np.clip(synthetic_target, 1, 52)
@@ -190,8 +190,8 @@ class SequencePredictor:
             std_vals = self.training_stats['std']
         else:
             # Default values if no training stats available (range 1-52)
-            mean_vals = np.array([15, 20, 25, 30, 35, 40, 45])
-            std_vals = np.array([8, 8, 8, 8, 8, 8, 8])
+            mean_vals = np.array([15, 20, 25, 30, 35, 40, 50])
+            std_vals = np.array([10, 10, 10, 10, 10, 10, 10])
         
         for _ in range(n_predictions):
             # Generate multiple seed sequences to estimate variance
@@ -330,25 +330,32 @@ class SequencePredictor:
             # Convert probabilities to percentages
             probabilities = [round(prob * 100, 1) for prob in probabilities]
             
-            # Step 4: Select top 6 numbers by probability
+            # Step 4: Select top 6 numbers by probability for highlighting
             number_prob_pairs = list(zip(final_prediction, probabilities))
             number_prob_pairs.sort(key=lambda x: x[1], reverse=True)  # Sort by probability
             
-            # Take top 6
+            # Take top 6 for highlighting
             top_6_pairs = number_prob_pairs[:6]
             final_6_numbers = [pair[0] for pair in top_6_pairs]
             final_6_probabilities = [pair[1] for pair in top_6_pairs]
             
-            # Ensure final validation for duplicates
-            final_6_numbers, final_6_probabilities = self._ensure_no_duplicates(final_6_numbers, final_6_probabilities)
+            # Ensure final validation for duplicates in all 7 numbers
+            final_prediction, probabilities = self._ensure_no_duplicates(final_prediction, probabilities)
+            
+            # Recalculate top 6 after duplicate removal
+            number_prob_pairs = list(zip(final_prediction, probabilities))
+            number_prob_pairs.sort(key=lambda x: x[1], reverse=True)
+            top_6_pairs = number_prob_pairs[:6]
+            final_6_numbers = [pair[0] for pair in top_6_pairs]
+            final_6_probabilities = [pair[1] for pair in top_6_pairs]
             
             predictions.append({
-                'numbers': final_6_numbers,
-                'probabilities': final_6_probabilities,
+                'numbers': final_6_numbers,  # Top 6 most probable for highlighting
+                'probabilities': final_6_probabilities,  # Probabilities of top 6
                 'overall_confidence': round(np.mean(final_6_probabilities), 1),
-                'unique_numbers': len(set(final_6_numbers)) == 6,  # Verification flag
-                'all_7_numbers': final_prediction,  # Keep the original 7 for reference
-                'all_7_probabilities': probabilities  # Keep original 7 probabilities
+                'unique_numbers': len(set(final_prediction)) == 7,  # All 7 should be unique
+                'all_7_numbers': final_prediction,  # All 7 numbers in sequence
+                'all_7_probabilities': probabilities  # All 7 probabilities
             })
         
         return predictions
@@ -424,7 +431,7 @@ class SequencePredictor:
                     # Reduce probability slightly since this is a replacement
                     probabilities[i] = max(5.0, original_prob * 0.8)
                 else:
-                    # Emergency fallback (should never happen with 1-51 range and 7 numbers)
+                    # Emergency fallback (should never happen with 1-52 range and 7 numbers)
                     prediction[i] = 1
                     probabilities[i] = 5.0
             

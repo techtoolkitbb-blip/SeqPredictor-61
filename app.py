@@ -24,11 +24,30 @@ def main():
         st.session_state.predictions = []
     
     # Sidebar for navigation
-    st.sidebar.title("Navigation")
-    page = st.sidebar.selectbox(
-        "Choose a page:",
-        ["Data Entry", "Data Upload", "Model Training", "Predictions", "Results Checker", "Retraining Monitor", "Data Visualization"]
-    )
+    st.sidebar.title("🔢 ML Predictor")
+    st.sidebar.markdown("---")
+    
+    # Simple navigation buttons
+    if st.sidebar.button("📝 Data Entry", use_container_width=True):
+        st.session_state.current_page = "Data Entry"
+    if st.sidebar.button("📁 Data Upload", use_container_width=True):
+        st.session_state.current_page = "Data Upload"
+    if st.sidebar.button("🤖 Model Training", use_container_width=True):
+        st.session_state.current_page = "Model Training"
+    if st.sidebar.button("🔮 Predictions", use_container_width=True):
+        st.session_state.current_page = "Predictions"
+    if st.sidebar.button("🎯 Results Checker", use_container_width=True):
+        st.session_state.current_page = "Results Checker"
+    if st.sidebar.button("📊 Retraining Monitor", use_container_width=True):
+        st.session_state.current_page = "Retraining Monitor"
+    if st.sidebar.button("📈 Data Visualization", use_container_width=True):
+        st.session_state.current_page = "Data Visualization"
+    
+    # Initialize current page if not set
+    if 'current_page' not in st.session_state:
+        st.session_state.current_page = "Data Entry"
+    
+    page = st.session_state.current_page
     
     if page == "Data Entry":
         data_entry_page()
@@ -49,13 +68,13 @@ def data_entry_page():
     st.header("📝 Manual Data Entry")
     
     st.write("Enter 7 numbers for each sequence (separated by commas or spaces)")
-    st.info("📋 Numbers should be between 1 and 51 for optimal predictions")
+    st.info("📋 Numbers should be between 1 and 52 for optimal predictions")
     
     # Manual data entry
     with st.form("data_entry_form"):
         sequence_input = st.text_input(
             "Enter 7 numbers:",
-            placeholder="e.g., 7, 12, 23, 31, 42, 48, 51 or 5 15 25 35 45 50 2"
+            placeholder="e.g., 7, 12, 23, 31, 42, 48, 52 or 5 15 25 35 45 50 2"
         )
         submitted = st.form_submit_button("Add Sequence")
         
@@ -75,7 +94,7 @@ def data_entry_page():
     with st.form("bulk_entry_form"):
         bulk_input = st.text_area(
             "Enter multiple sequences (one per line):",
-            placeholder="7, 12, 23, 31, 42, 48, 51\n5, 15, 25, 35, 45, 50, 2\n3, 18, 29, 33, 41, 47, 49\n...",
+            placeholder="7, 12, 23, 31, 42, 48, 52\n5, 15, 25, 35, 45, 50, 2\n3, 18, 29, 33, 41, 47, 49\n...",
             height=150
         )
         bulk_submitted = st.form_submit_button("Add All Sequences")
@@ -145,7 +164,7 @@ def data_upload_page():
         'col4': [31, 35, 33],
         'col5': [42, 45, 41],
         'col6': [48, 50, 47],
-        'col7': [51, 2, 49]
+        'col7': [52, 2, 49]
     })
     
     st.dataframe(sample_data)
@@ -297,7 +316,7 @@ def predictions_page():
         st.warning("⚠️ Please train a model first before generating predictions.")
         return
     
-    st.info("🎯 All predictions will be unique integers between 1 and 52 (no duplicates in each sequence). Model generates 7 numbers then selects the 6 highest probability ones. Each position has minimum 25% confidence.")
+    st.info("🎯 All predictions will be unique integers between 1 and 52 (no duplicates in each sequence). Model generates 7 numbers and highlights the 6 most probable ones. Each position has minimum 25% confidence.")
     
     with st.expander("📊 Understanding Probabilities"):
         st.write("""
@@ -314,7 +333,7 @@ def predictions_page():
         - **25-50%**: Lower confidence - meets minimum threshold but less certain
         - **Below 25%**: Numbers below this threshold are filtered out
         
-        The model generates 7 numbers with minimum 25% confidence, then selects the 6 highest probability ones. All sequences guarantee 6 unique numbers.
+        The model generates 7 numbers with minimum 25% confidence, then highlights the 6 highest probability ones. All sequences show 7 unique numbers with the top 6 highlighted.
         """)
     
     st.subheader("Single Prediction")
@@ -349,37 +368,46 @@ def predictions_page():
             st.subheader(f"Prediction {idx + 1}")
             
             # Check if this is new format with probabilities
-            if isinstance(pred, dict) and 'numbers' in pred:
-                numbers = pred['numbers']
-                probabilities = pred['probabilities']
+            if isinstance(pred, dict) and 'all_7_numbers' in pred:
+                all_7_numbers = pred['all_7_numbers']
+                all_7_probabilities = pred['all_7_probabilities']
+                top_6_numbers = pred['numbers']
                 confidence = pred['overall_confidence']
                 
-                # Display numbers with probabilities
-                col1, col2, col3 = st.columns([2, 2, 1])
+                # Display all 7 numbers with highlighting for top 6
+                st.write("**7-Number Prediction Sequence:**")
+                
+                # Create highlighted display
+                number_display = []
+                for i, (num, prob) in enumerate(zip(all_7_numbers, all_7_probabilities)):
+                    if num in top_6_numbers:
+                        # Highlight top 6 most probable
+                        number_display.append(f":green[**{num}** ({prob}%)]")
+                    else:
+                        # Regular display for 7th number
+                        number_display.append(f"{num} ({prob}%)")
+                
+                st.markdown(" • ".join(number_display))
+                
+                col1, col2 = st.columns([3, 1])
                 
                 with col1:
-                    st.write("**Numbers:**")
-                    numbers_str = " - ".join([str(num) for num in numbers])
-                    st.write(f"**{numbers_str}**")
+                    st.info("🎯 **Green highlighted numbers** are the 6 most probable predictions")
                 
                 with col2:
-                    st.write("**Individual Probabilities:**")
-                    prob_str = " - ".join([f"{prob}%" for prob in probabilities])
-                    st.write(prob_str)
-                
-                with col3:
-                    st.metric("Overall Confidence", f"{confidence}%")
+                    st.metric("Top 6 Avg Confidence", f"{confidence}%")
                     # Show unique validation
                     if pred.get('unique_numbers', True):
                         st.success("✅ All Unique")
                     else:
                         st.warning("⚠️ Check Duplicates")
                 
-                # Create a detailed table
+                # Create a detailed table for all 7 numbers
                 detail_df = pd.DataFrame({
-                    'Position': [f'Pos {i+1}' for i in range(len(numbers))],
-                    'Number': numbers,
-                    'Probability': [f"{prob}%" for prob in probabilities]
+                    'Position': [f'Pos {i+1}' for i in range(7)],
+                    'Number': all_7_numbers,
+                    'Probability': [f"{prob}%" for prob in all_7_probabilities],
+                    'Status': ['Top 6 ⭐' if num in top_6_numbers else 'Lower Prob' for num in all_7_numbers]
                 })
                 st.dataframe(detail_df, use_container_width=True, hide_index=True)
                 
@@ -443,11 +471,12 @@ def predictions_page():
         st.subheader("📋 Summary Table")
         summary_data = []
         for idx, pred in enumerate(st.session_state.predictions):
-            if isinstance(pred, dict) and 'numbers' in pred:
+            if isinstance(pred, dict) and 'all_7_numbers' in pred:
                 row = {'Prediction': f'Prediction {idx + 1}'}
-                for i, (num, prob) in enumerate(zip(pred['numbers'], pred['probabilities'])):
+                for i, (num, prob) in enumerate(zip(pred['all_7_numbers'], pred['all_7_probabilities'])):
                     row[f'Num_{i+1}'] = num
                     row[f'Prob_{i+1}'] = f"{prob}%"
+                    row[f'Top6_{i+1}'] = 'Yes' if num in pred['numbers'] else 'No'
                 row['Overall_Confidence'] = f"{pred['overall_confidence']}%"
                 summary_data.append(row)
             else:
@@ -469,21 +498,21 @@ def predictions_page():
             csv_buffer = io.StringIO()
             
             # Check if we have probability data to determine export format
-            has_probabilities = any('probabilities' in pred for pred in st.session_state.predictions if isinstance(pred, dict))
+            has_probabilities = any('all_7_probabilities' in pred for pred in st.session_state.predictions if isinstance(pred, dict))
             
             if has_probabilities:
                 # Export in alternating format: PredID, Num1, Prob1, Num2, Prob2, etc.
                 export_data = []
                 for idx, pred in enumerate(st.session_state.predictions):
-                    if isinstance(pred, dict) and 'numbers' in pred:
+                    if isinstance(pred, dict) and 'all_7_numbers' in pred:
                         row = [f'Prediction_{idx + 1}']
-                        for i, (num, prob) in enumerate(zip(pred['numbers'], pred['probabilities'])):
-                            row.extend([num, f"{prob}%"])
+                        for i, (num, prob) in enumerate(zip(pred['all_7_numbers'], pred['all_7_probabilities'])):
+                            row.extend([num, f"{prob}%", 'Top6' if num in pred['numbers'] else 'Lower'])
                         export_data.append(row)
                 
                 headers = ['PredID']
-                for i in range(1, 7):  # Changed from 8 to 7 for 6 numbers
-                    headers.extend([f'Num{i}', f'Prob{i}'])
+                for i in range(1, 8):  # All 7 numbers
+                    headers.extend([f'Num{i}', f'Prob{i}', f'Status{i}'])
                 
                 export_df = pd.DataFrame(export_data, columns=headers)
                 export_df.to_csv(csv_buffer, index=False)
@@ -542,8 +571,8 @@ def results_checker_page():
     with st.form("results_input_form"):
         actual_results = st.text_input(
             "Enter your 7 winning numbers:",
-            placeholder="e.g., 7, 12, 23, 31, 42, 48, 51",
-            help="Enter exactly 7 numbers between 1 and 51"
+            placeholder="e.g., 7, 12, 23, 31, 42, 48, 52",
+            help="Enter exactly 7 numbers between 1 and 52"
         )
         results_submitted = st.form_submit_button("Set Actual Results")
         
@@ -1049,12 +1078,12 @@ def display_current_data():
 def extract_prediction_from_row(row):
     """
     Extract prediction numbers from a CSV row.
-    Handles different CSV formats.
+    Handles different CSV formats - now extracts all 7 numbers.
     """
     prediction = []
     
     # Try different column naming patterns
-    for i in range(1, 7):  # Look for 6 numbers
+    for i in range(1, 8):  # Look for 7 numbers
         # Try Num1, Num2, etc.
         col_name = f'Num{i}'
         if col_name in row and pd.notna(row[col_name]):
@@ -1078,7 +1107,7 @@ def extract_prediction_from_row(row):
             except (ValueError, TypeError):
                 continue
     
-    return prediction if len(prediction) >= 6 else None
+    return prediction if len(prediction) >= 7 else None
 
 def retraining_monitor_page():
     """
