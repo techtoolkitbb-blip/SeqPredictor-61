@@ -378,15 +378,45 @@ def predictions_page():
             summary_df = pd.DataFrame(summary_data)
             st.dataframe(summary_df, use_container_width=True)
         
-        # Download predictions
-        csv_buffer = io.StringIO()
-        summary_df.to_csv(csv_buffer, index=False)
-        st.download_button(
-            label="📥 Download Predictions with Probabilities CSV",
-            data=csv_buffer.getvalue(),
-            file_name="predictions_with_probabilities.csv",
-            mime="text/csv"
-        )
+        # Download predictions - handle different export formats
+        if summary_data:
+            csv_buffer = io.StringIO()
+            
+            # Check if we have probability data to determine export format
+            has_probabilities = any('probabilities' in pred for pred in st.session_state.predictions if isinstance(pred, dict))
+            
+            if has_probabilities:
+                # Export in alternating format: PredID, Num1, Prob1, Num2, Prob2, etc.
+                export_data = []
+                for idx, pred in enumerate(st.session_state.predictions):
+                    if isinstance(pred, dict) and 'numbers' in pred:
+                        row = [f'Prediction_{idx + 1}']
+                        for i, (num, prob) in enumerate(zip(pred['numbers'], pred['probabilities'])):
+                            row.extend([num, f"{prob}%"])
+                        export_data.append(row)
+                
+                headers = ['PredID']
+                for i in range(1, 8):
+                    headers.extend([f'Num{i}', f'Prob{i}'])
+                
+                export_df = pd.DataFrame(export_data, columns=headers)
+                export_df.to_csv(csv_buffer, index=False)
+                
+                st.download_button(
+                    label="📥 Download Predictions (Excel Compatible Format)",
+                    data=csv_buffer.getvalue(),
+                    file_name="predictions_alternating_format.csv",
+                    mime="text/csv"
+                )
+            else:
+                # Fallback to summary format
+                summary_df.to_csv(csv_buffer, index=False)
+                st.download_button(
+                    label="📥 Download Predictions CSV",
+                    data=csv_buffer.getvalue(),
+                    file_name="predictions.csv",
+                    mime="text/csv"
+                )
         
         if st.button("🗑️ Clear Predictions"):
             st.session_state.predictions = []
@@ -422,18 +452,21 @@ def results_checker_page():
     if hasattr(st.session_state, 'actual_results') and st.session_state.actual_results:
         st.info(f"📊 Current actual results: {' - '.join(map(str, st.session_state.actual_results))}")
     
-    # Upload predictions CSV
-    st.subheader("📁 Upload Predictions CSV")
+    # Upload predictions file
+    st.subheader("📁 Upload Predictions File")
     uploaded_predictions = st.file_uploader(
-        "Upload your predictions CSV file",
-        type="csv",
-        help="Upload the CSV file you downloaded from the Predictions page"
+        "Upload your predictions file",
+        type=["csv", "xlsx"],
+        help="Upload the CSV or Excel file you downloaded from the Predictions page"
     )
     
     if uploaded_predictions is not None:
         try:
-            # Read the predictions CSV
-            predictions_df = pd.read_csv(uploaded_predictions)
+            # Read the predictions file (CSV or Excel)
+            if uploaded_predictions.name.endswith('.xlsx'):
+                predictions_df = pd.read_excel(uploaded_predictions)
+            else:
+                predictions_df = pd.read_csv(uploaded_predictions)
             
             st.write("Preview of uploaded predictions:")
             st.dataframe(predictions_df.head())
@@ -508,7 +541,7 @@ def results_checker_page():
         st.write("""
         **Step 1:** Enter your actual winning numbers (7 numbers between 1-51)
         
-        **Step 2:** Upload the predictions CSV file you downloaded from the Predictions page
+        **Step 2:** Upload the predictions CSV or Excel file you downloaded from the Predictions page
         
         **Step 3:** Review the analysis to see:
         - How many numbers matched in each prediction
@@ -608,19 +641,45 @@ def analyze_predictions(predictions_df, actual_results):
     best_predictions = []
     
     for idx, row in predictions_df.iterrows():
-        # Extract prediction numbers (handling both formats)
+        # Extract prediction numbers (handling multiple formats)
         prediction_numbers = []
+        probabilities = []
         
-        # Try to extract numbers from columns
-        if 'Num_1' in row:
-            # New format with probabilities
+        # Format 1: New format with Num_1, Prob_1, Num_2, Prob_2, etc.
+        if 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
             for i in range(1, 8):
-                col_name = f'Num_{i}'
-                if col_name in row:
-                    prediction_numbers.append(int(row[col_name]))
+                num_col = f'Num_{i}'
+                prob_col = f'Prob_{i}'
+                if num_col in row:
+                    prediction_numbers.append(int(row[num_col]))
+                    if prob_col in row:
+                        prob_str = str(row[prob_col]).replace('%', '')
+                        try:
+                            probabilities.append(float(prob_str))
+                        except:
+                            probabilities.append(0.0)
+        
+        # Format 2: Alternating columns (PredID, num1, prob1, num2, prob2, ...)
+        elif len(predictions_df.columns) >= 15:  # At least ID + 7*(num+prob) = 15 columns
+            # Skip first column (ID) and extract alternating num/prob pairs
+            for i in range(1, min(15, len(predictions_df.columns)), 2):
+                if i < len(predictions_df.columns):
+                    try:
+                        num_val = int(row.iloc[i])
+                        prediction_numbers.append(num_val)
+                        
+                        # Get probability from next column if available
+                        if i + 1 < len(predictions_df.columns):
+                            prob_str = str(row.iloc[i + 1]).replace('%', '')
+                            try:
+                                probabilities.append(float(prob_str))
+                            except:
+                                probabilities.append(0.0)
+                    except:
+                        continue
+        
+        # Format 3: Legacy format - just number columns
         else:
-            # Legacy format or other format
-            # Look for number columns
             for col in predictions_df.columns:
                 if col.startswith('col') or col.startswith('Num '):
                     try:
@@ -666,27 +725,61 @@ def create_results_table(predictions_df, actual_results):
     for idx, row in predictions_df.iterrows():
         result_row = {'Prediction': f'Prediction {idx + 1}'}
         
-        # Extract prediction numbers
+        # Extract prediction numbers and probabilities
         prediction_numbers = []
-        if 'Num_1' in row:
-            # New format with probabilities
+        prediction_probabilities = []
+        
+        # Format 1: New format with Num_1, Prob_1, Num_2, Prob_2, etc.
+        if 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
             for i in range(1, 8):
-                col_name = f'Num_{i}'
-                if col_name in row:
-                    prediction_numbers.append(int(row[col_name]))
+                num_col = f'Num_{i}'
+                prob_col = f'Prob_{i}'
+                if num_col in row:
+                    prediction_numbers.append(int(row[num_col]))
+                    if prob_col in row:
+                        prediction_probabilities.append(str(row[prob_col]))
+                    else:
+                        prediction_probabilities.append('N/A')
+        
+        # Format 2: Alternating columns (PredID, num1, prob1, num2, prob2, ...)
+        elif len(predictions_df.columns) >= 15:  # At least ID + 7*(num+prob) = 15 columns
+            # Skip first column (ID) and extract alternating num/prob pairs
+            for i in range(1, min(15, len(predictions_df.columns)), 2):
+                if i < len(predictions_df.columns):
+                    try:
+                        num_val = int(row.iloc[i])
+                        prediction_numbers.append(num_val)
+                        
+                        # Get probability from next column if available
+                        if i + 1 < len(predictions_df.columns):
+                            prediction_probabilities.append(str(row.iloc[i + 1]))
+                        else:
+                            prediction_probabilities.append('N/A')
+                    except:
+                        continue
+        
+        # Format 3: Legacy format - just number columns
         else:
-            # Try other formats
             for col in predictions_df.columns:
                 if col.startswith('col') or col.startswith('Num '):
                     try:
                         prediction_numbers.append(int(row[col]))
+                        prediction_probabilities.append('N/A')
                     except:
                         continue
         
-        # Add numbers and match indicators
+        # Add numbers, probabilities, and match indicators
         matches = 0
         for i, num in enumerate(prediction_numbers[:7]):
             result_row[f'Num_{i+1}'] = num
+            
+            # Add probability if available
+            if i < len(prediction_probabilities):
+                result_row[f'Prob_{i+1}'] = prediction_probabilities[i]
+            else:
+                result_row[f'Prob_{i+1}'] = 'N/A'
+            
+            # Add match indicator
             if num in actual_set:
                 result_row[f'Match_{i+1}'] = '✅'
                 matches += 1
