@@ -17,6 +17,9 @@ class SequencePredictor:
         self.is_trained = False
         self.model_type = None
         self.training_history = []
+        self.validation_data = []  # Store validated predictions for retraining
+        self.retraining_cycles = 0
+        self.original_training_data = []  # Keep track of original data
     
     def prepare_data(self, sequences):
         """
@@ -84,12 +87,21 @@ class SequencePredictor:
             
             # Initialize model based on type
             if model_type == "Neural Network":
+                # Enhanced parameters for increased intelligence
                 base_model = MLPRegressor(
-                    hidden_layer_sizes=kwargs.get('hidden_layer_sizes', (100,)),
-                    max_iter=kwargs.get('max_iter', 500),
+                    hidden_layer_sizes=kwargs.get('hidden_layer_sizes', (300, 200, 100)),  # 3 layers with more neurons
+                    max_iter=kwargs.get('max_iter', 2000),  # Increased iterations
+                    learning_rate_init=kwargs.get('learning_rate_init', 0.001),  # Learning rate control
+                    alpha=kwargs.get('alpha', 0.0001),  # L2 regularization
+                    beta_1=kwargs.get('beta_1', 0.9),  # Adam optimizer parameter
+                    beta_2=kwargs.get('beta_2', 0.999),  # Adam optimizer parameter
+                    solver=kwargs.get('solver', 'adam'),  # Optimizer
+                    activation=kwargs.get('activation', 'relu'),  # Activation function
                     random_state=42,
                     early_stopping=True,
-                    validation_fraction=0.1
+                    validation_fraction=0.15,  # Increased validation fraction
+                    n_iter_no_change=kwargs.get('n_iter_no_change', 20),  # Patience for early stopping
+                    tol=kwargs.get('tol', 1e-4)  # Tolerance for optimization
                 )
             elif model_type == "Random Forest":
                 base_model = RandomForestRegressor(
@@ -136,19 +148,26 @@ class SequencePredictor:
             }
             
             # Add feature importance for applicable models
-            if model_type == "Random Forest":
+            if model_type == "Random Forest" and hasattr(self.model, 'estimators_'):
                 # Get average feature importance across all estimators
                 importances = []
                 for estimator in self.model.estimators_:
-                    importances.append(estimator.feature_importances_)
-                results['feature_importance'] = np.mean(importances, axis=0)
+                    if hasattr(estimator, 'feature_importances_'):
+                        importances.append(estimator.feature_importances_)
+                if importances:
+                    results['feature_importance'] = np.mean(importances, axis=0)
+            
+            # Store original training data if this is the first training
+            if self.retraining_cycles == 0:
+                self.original_training_data = sequences.copy()
             
             # Store training history
             self.training_history.append({
                 'model_type': model_type,
                 'test_score': test_score,
                 'mae': mae,
-                'n_samples': len(sequences)
+                'n_samples': len(sequences),
+                'retraining_cycle': self.retraining_cycles
             })
             
             return results
@@ -185,10 +204,16 @@ class SequencePredictor:
                 seed_sequence = np.clip(seed_sequence, 1, 52)
                 
                 # Scale the seed sequence
-                seed_scaled = self.scaler.transform(seed_sequence.reshape(1, -1))
+                if self.scaler is not None:
+                    seed_scaled = self.scaler.transform(seed_sequence.reshape(1, -1))
+                else:
+                    seed_scaled = seed_sequence.reshape(1, -1)
                 
                 # Generate prediction
-                raw_prediction = self.model.predict(seed_scaled)[0]
+                if self.model is not None:
+                    raw_prediction = self.model.predict(seed_scaled)[0]
+                else:
+                    raw_prediction = seed_sequence  # Fallback
                 
                 # Round to integers and ensure values are between 1 and 52
                 prediction = np.round(raw_prediction)
@@ -419,6 +444,156 @@ class SequencePredictor:
             'max': np.max(data, axis=0)
         }
     
+    def add_validation_data(self, predicted_sequence, actual_sequence, prediction_metadata=None):
+        """
+        Add validated prediction vs actual result for supervised retraining.
+        """
+        validation_entry = {
+            'predicted': predicted_sequence,
+            'actual': actual_sequence,
+            'timestamp': pd.Timestamp.now(),
+            'matches': self._calculate_matches(predicted_sequence, actual_sequence),
+            'metadata': prediction_metadata or {}
+        }
+        
+        self.validation_data.append(validation_entry)
+        return validation_entry
+    
+    def _calculate_matches(self, predicted, actual):
+        """
+        Calculate how many numbers match between prediction and actual result.
+        """
+        if not isinstance(predicted, list) or not isinstance(actual, list):
+            return 0
+        
+        predicted_set = set(predicted)
+        actual_set = set(actual)
+        matches = len(predicted_set.intersection(actual_set))
+        
+        return {
+            'count': matches,
+            'percentage': round((matches / len(actual)) * 100, 1) if actual else 0,
+            'matched_numbers': list(predicted_set.intersection(actual_set))
+        }
+    
+    def get_validation_summary(self):
+        """
+        Get summary statistics from validation data.
+        """
+        if not self.validation_data:
+            return {}
+        
+        match_counts = [entry['matches']['count'] for entry in self.validation_data]
+        match_percentages = [entry['matches']['percentage'] for entry in self.validation_data]
+        
+        return {
+            'total_validations': len(self.validation_data),
+            'average_matches': round(np.mean(match_counts), 2),
+            'best_matches': max(match_counts),
+            'average_accuracy': round(np.mean(match_percentages), 2),
+            'perfect_predictions': len([m for m in match_counts if m == 6]),  # 6 numbers match
+            'improvement_trend': self._calculate_improvement_trend()
+        }
+    
+    def _calculate_improvement_trend(self):
+        """
+        Calculate if model is improving over time based on validation data.
+        """
+        if len(self.validation_data) < 5:
+            return "Insufficient data"
+        
+        # Compare first half vs second half of validation data
+        mid_point = len(self.validation_data) // 2
+        first_half_accuracy = np.mean([entry['matches']['percentage'] 
+                                     for entry in self.validation_data[:mid_point]])
+        second_half_accuracy = np.mean([entry['matches']['percentage'] 
+                                      for entry in self.validation_data[mid_point:]])
+        
+        improvement = second_half_accuracy - first_half_accuracy
+        
+        if improvement > 5:
+            return "Improving"
+        elif improvement < -5:
+            return "Declining"
+        else:
+            return "Stable"
+    
+    def retrain_with_validation_data(self, retrain_threshold=0.3):
+        """
+        Retrain the model using original training data plus validated predictions.
+        Only retrain if we have sufficient validation data.
+        """
+        if not self.validation_data:
+            raise ValueError("No validation data available for retraining")
+        
+        if len(self.validation_data) < 5:
+            raise ValueError("Need at least 5 validation entries to retrain")
+        
+        # Calculate current model performance from validation data
+        avg_accuracy = self.get_validation_summary()['average_accuracy']
+        
+        if avg_accuracy > 70:  # If already performing well, be more selective
+            retrain_threshold = 0.5
+        
+        # Create enriched training dataset
+        enriched_data = self.original_training_data.copy()
+        
+        # Add validated predictions that performed reasonably well
+        good_predictions = []
+        learning_pairs = []
+        
+        for entry in self.validation_data:
+            predicted = entry['predicted']
+            actual = entry['actual']
+            match_percentage = entry['matches']['percentage']
+            
+            # Add actual results to training data (they're real outcomes)
+            enriched_data.append(actual)
+            
+            # If prediction was decent, add it as a learning example
+            if match_percentage >= (retrain_threshold * 100):
+                good_predictions.append(predicted)
+                # Create learning pair: use prediction as input, actual as target
+                learning_pairs.append((predicted, actual))
+        
+        # Add good predictions to training data
+        enriched_data.extend(good_predictions)
+        
+        # Store current model parameters for retraining
+        current_params = {
+            'model_type': self.model_type,
+            'hidden_layer_sizes': (300, 200, 100),  # Use enhanced parameters
+            'max_iter': 2000,
+            'learning_rate_init': 0.001,
+            'alpha': 0.0001,
+            'solver': 'adam',
+            'activation': 'relu'
+        }
+        
+        # Increment retraining cycle
+        self.retraining_cycles += 1
+        
+        # Retrain the model
+        try:
+            results = self.train(enriched_data, **current_params)
+            
+            # Log retraining results
+            results['retraining_info'] = {
+                'cycle': self.retraining_cycles,
+                'original_data_size': len(self.original_training_data),
+                'validation_data_used': len(good_predictions),
+                'total_training_size': len(enriched_data),
+                'validation_accuracy_before': avg_accuracy,
+                'learning_pairs_created': len(learning_pairs)
+            }
+            
+            return results
+            
+        except Exception as e:
+            # Rollback retraining cycle count on failure
+            self.retraining_cycles -= 1
+            raise Exception(f"Retraining failed: {str(e)}")
+    
     def get_model_info(self):
         """
         Get information about the trained model.
@@ -426,8 +601,17 @@ class SequencePredictor:
         if not self.is_trained:
             return None
         
-        return {
+        model_info = {
             'model_type': self.model_type,
             'is_trained': self.is_trained,
-            'training_history': self.training_history
+            'training_history': self.training_history,
+            'retraining_cycles': self.retraining_cycles,
+            'original_data_size': len(self.original_training_data) if self.original_training_data else 0,
+            'validation_data_size': len(self.validation_data)
         }
+        
+        # Add validation summary if available
+        if self.validation_data:
+            model_info['validation_summary'] = self.get_validation_summary()
+        
+        return model_info

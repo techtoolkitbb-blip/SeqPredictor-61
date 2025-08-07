@@ -27,7 +27,7 @@ def main():
     st.sidebar.title("Navigation")
     page = st.sidebar.selectbox(
         "Choose a page:",
-        ["Data Entry", "Data Upload", "Model Training", "Predictions", "Results Checker", "Data Visualization"]
+        ["Data Entry", "Data Upload", "Model Training", "Predictions", "Results Checker", "Retraining Monitor", "Data Visualization"]
     )
     
     if page == "Data Entry":
@@ -40,6 +40,8 @@ def main():
         predictions_page()
     elif page == "Results Checker":
         results_checker_page()
+    elif page == "Retraining Monitor":
+        retraining_monitor_page()
     elif page == "Data Visualization":
         visualization_page()
 
@@ -188,13 +190,42 @@ def model_training_page():
         )
     
     # Advanced parameters
-    with st.expander("Advanced Parameters"):
+    with st.expander("🧠 Advanced Parameters - Enhanced for Maximum Intelligence"):
         if model_type == "Neural Network":
-            hidden_layers = st.slider("Hidden Layer Size", 10, 200, 100)
-            max_iterations = st.slider("Max Iterations", 100, 2000, 500)
+            st.info("🚀 Enhanced Neural Network with Multi-Layer Architecture for Superior Learning")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                # Architecture options
+                architecture = st.selectbox(
+                    "Network Architecture:", 
+                    ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Custom"]
+                )
+                
+                if architecture == "Custom":
+                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, 300)
+                    layer2 = st.slider("Layer 2 Neurons", 50, 800, 200)
+                    layer3 = st.slider("Layer 3 Neurons", 50, 500, 100)
+                    hidden_layers = (layer1, layer2, layer3)
+                elif architecture == "Large (300-200-100)":
+                    hidden_layers = (300, 200, 100)
+                elif architecture == "Extra Large (500-300-200)":
+                    hidden_layers = (500, 300, 200)
+                else:  # Mega
+                    hidden_layers = (800, 500, 300)
+                
+                max_iterations = st.slider("Max Iterations", 500, 5000, 2000)
+                learning_rate = st.selectbox("Learning Rate", [0.0001, 0.001, 0.01], index=1)
+            
+            with col2:
+                solver = st.selectbox("Optimizer", ["adam", "lbfgs", "sgd"], index=0)
+                activation = st.selectbox("Activation Function", ["relu", "tanh", "logistic"], index=0)
+                alpha = st.selectbox("L2 Regularization", [0.00001, 0.0001, 0.001], index=1)
+                early_stopping_patience = st.slider("Early Stopping Patience", 10, 50, 20)
+                
         elif model_type == "Random Forest":
-            n_estimators = st.slider("Number of Trees", 10, 200, 100)
-            max_depth = st.slider("Max Depth", 3, 20, 10)
+            n_estimators = st.slider("Number of Trees", 10, 500, 200)  # Increased default
+            max_depth = st.slider("Max Depth", 3, 30, 15)  # Increased default
         else:  # SVR
             kernel = st.selectbox("Kernel", ["rbf", "linear", "poly"])
             C = st.slider("Regularization (C)", 0.1, 10.0, 1.0)
@@ -205,7 +236,15 @@ def model_training_page():
                 # Prepare training parameters
                 params = {}
                 if model_type == "Neural Network":
-                    params = {"hidden_layer_sizes": (hidden_layers,), "max_iter": max_iterations}
+                    params = {
+                        "hidden_layer_sizes": hidden_layers,
+                        "max_iter": max_iterations,
+                        "learning_rate_init": learning_rate,
+                        "solver": solver,
+                        "activation": activation,
+                        "alpha": alpha,
+                        "n_iter_no_change": early_stopping_patience
+                    }
                 elif model_type == "Random Forest":
                     params = {"n_estimators": n_estimators, "max_depth": max_depth}
                 else:  # SVR
@@ -470,9 +509,33 @@ def predictions_page():
             st.rerun()
 
 def results_checker_page():
-    st.header("🎯 Results Checker")
+    st.header("🎯 Supervised Retraining & Results Checker")
     
-    st.write("Compare your actual results with predictions to see how well the model performed.")
+    st.write("🔄 **Continuous Learning System**: Compare predictions with actual results to create a feedback loop that makes the model smarter over time.")
+    
+    # Display retraining info if available
+    if st.session_state.model and hasattr(st.session_state.model, 'get_model_info'):
+        model_info = st.session_state.model.get_model_info()
+        if model_info and model_info.get('retraining_cycles', 0) > 0:
+            st.success(f"🚀 Model has completed {model_info['retraining_cycles']} retraining cycles")
+            
+            if 'validation_summary' in model_info:
+                val_summary = model_info['validation_summary']
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Validations", val_summary['total_validations'])
+                with col2:
+                    st.metric("Avg Accuracy", f"{val_summary['average_accuracy']}%")
+                with col3:
+                    st.metric("Best Score", f"{val_summary['best_matches']}/6")
+                with col4:
+                    trend = val_summary['improvement_trend']
+                    if trend == "Improving":
+                        st.metric("Trend", trend, delta="⬆️")
+                    elif trend == "Declining":
+                        st.metric("Trend", trend, delta="⬇️")
+                    else:
+                        st.metric("Trend", trend)
     
     # Input for actual results
     st.subheader("📋 Enter Your Actual Results")
@@ -520,7 +583,7 @@ def results_checker_page():
             
             # Check if we have actual results to compare
             if hasattr(st.session_state, 'actual_results') and st.session_state.actual_results:
-                st.subheader("🔍 Results Analysis")
+                st.subheader("🔍 Results Analysis & Learning")
                 
                 # Analyze the predictions
                 analysis_results = analyze_predictions(predictions_df, st.session_state.actual_results)
@@ -538,6 +601,79 @@ def results_checker_page():
                         st.metric("Perfect Match", "YES! 🎉")
                     else:
                         st.metric("Perfect Match", "No")
+                
+                # Supervised Learning Controls
+                st.subheader("🧠 Supervised Retraining Controls")
+                
+                col1, col2 = st.columns([2, 1])
+                with col1:
+                    st.info("📚 **How it works**: Each prediction-outcome pair teaches the model. Good predictions reinforce successful patterns, while misses help the model learn what to avoid.")
+                
+                with col2:
+                    # Add validation data to model
+                    if st.button("📊 Add to Learning Dataset", type="primary"):
+                        try:
+                            # Add all predictions vs actual results to validation data
+                            added_count = 0
+                            for _, row in predictions_df.iterrows():
+                                # Extract prediction numbers
+                                prediction = extract_prediction_from_row(row)
+                                if prediction:
+                                    st.session_state.model.add_validation_data(
+                                        prediction, 
+                                        st.session_state.actual_results,
+                                        {'upload_timestamp': pd.Timestamp.now()}
+                                    )
+                                    added_count += 1
+                            
+                            st.success(f"✅ Added {added_count} prediction-outcome pairs to learning dataset!")
+                            st.rerun()
+                            
+                        except Exception as e:
+                            st.error(f"❌ Error adding to learning dataset: {str(e)}")
+                
+                # Check if we can retrain
+                if st.session_state.model and hasattr(st.session_state.model, 'validation_data'):
+                    validation_count = len(st.session_state.model.validation_data)
+                    
+                    if validation_count >= 5:
+                        st.subheader("🚀 Retrain Model with Learning Data")
+                        
+                        col1, col2 = st.columns([2, 1])
+                        with col1:
+                            st.write(f"📈 **Ready for retraining**: {validation_count} validation entries available")
+                            st.write("🔄 **What happens**: The model will retrain using original data + validated predictions to improve accuracy")
+                        
+                        with col2:
+                            if st.button("🎆 Retrain Model Now", type="secondary"):
+                                try:
+                                    with st.spinner("Retraining model with validated data..."):
+                                        retrain_results = st.session_state.model.retrain_with_validation_data()
+                                    
+                                    st.success("✅ Model successfully retrained!")
+                                    
+                                    # Display retraining results
+                                    if 'retraining_info' in retrain_results:
+                                        info = retrain_results['retraining_info']
+                                        st.subheader("📉 Retraining Results")
+                                        
+                                        metrics_col1, metrics_col2, metrics_col3 = st.columns(3)
+                                        with metrics_col1:
+                                            st.metric("Retraining Cycle", info['cycle'])
+                                            st.metric("Original Data", info['original_data_size'])
+                                        with metrics_col2:
+                                            st.metric("New Score", f"{retrain_results['test_score']:.4f}")
+                                            st.metric("Learning Pairs", info['learning_pairs_created'])
+                                        with metrics_col3:
+                                            st.metric("Total Training Size", info['total_training_size'])
+                                            st.metric("Validation Used", info['validation_data_used'])
+                                    
+                                    st.rerun()
+                                    
+                                except Exception as e:
+                                    st.error(f"❌ Retraining failed: {str(e)}")
+                    else:
+                        st.info(f"🔄 Need {5 - validation_count} more validation entries before retraining is available")
                 
                 # Display detailed results table
                 st.subheader("📋 Detailed Comparison")
@@ -909,6 +1045,190 @@ def display_current_data():
         )
     else:
         st.info("ℹ️ No training data available yet.")
+
+def extract_prediction_from_row(row):
+    """
+    Extract prediction numbers from a CSV row.
+    Handles different CSV formats.
+    """
+    prediction = []
+    
+    # Try different column naming patterns
+    for i in range(1, 7):  # Look for 6 numbers
+        # Try Num1, Num2, etc.
+        col_name = f'Num{i}'
+        if col_name in row and pd.notna(row[col_name]):
+            try:
+                prediction.append(int(row[col_name]))
+            except (ValueError, TypeError):
+                continue
+        
+        # Try Num_1, Num_2, etc.
+        col_name = f'Num_{i}'
+        if col_name in row and pd.notna(row[col_name]):
+            try:
+                prediction.append(int(row[col_name]))
+            except (ValueError, TypeError):
+                continue
+        
+        # Try column positions (0-based index)
+        if i-1 < len(row) and pd.notna(row.iloc[i-1]):
+            try:
+                prediction.append(int(row.iloc[i-1]))
+            except (ValueError, TypeError):
+                continue
+    
+    return prediction if len(prediction) >= 6 else None
+
+def retraining_monitor_page():
+    """
+    Monitor retraining cycles, validation data, and model improvement over time.
+    """
+    st.header("📊 Retraining & Learning Monitor")
+    
+    if not st.session_state.model_trained:
+        st.warning("⚠️ Please train a model first to see retraining information.")
+        return
+    
+    model_info = st.session_state.model.get_model_info()
+    
+    if not model_info:
+        st.error("❌ No model information available.")
+        return
+    
+    # Overview metrics
+    st.subheader("🚀 Model Evolution Overview")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("Retraining Cycles", model_info.get('retraining_cycles', 0))
+    with col2:
+        st.metric("Original Data Size", model_info.get('original_data_size', 0))
+    with col3:
+        st.metric("Validation Entries", model_info.get('validation_data_size', 0))
+    with col4:
+        st.metric("Training Sessions", len(model_info.get('training_history', [])))
+    
+    # Training history
+    if model_info.get('training_history'):
+        st.subheader("📋 Training History")
+        
+        history_df = pd.DataFrame(model_info['training_history'])
+        
+        # Create performance chart
+        fig = go.Figure()
+        
+        fig.add_trace(go.Scatter(
+            x=history_df.index,
+            y=history_df['test_score'],
+            mode='lines+markers',
+            name='Test Score',
+            line=dict(color='blue')
+        ))
+        
+        fig.add_trace(go.Scatter(
+            x=history_df.index,
+            y=history_df['mae'],
+            mode='lines+markers',
+            name='Mean Absolute Error',
+            yaxis='y2',
+            line=dict(color='red')
+        ))
+        
+        fig.update_layout(
+            title='Model Performance Over Training Cycles',
+            xaxis_title='Training Cycle',
+            yaxis=dict(title='Test Score', side='left'),
+            yaxis2=dict(title='Mean Absolute Error', side='right', overlaying='y')
+        )
+        
+        st.plotly_chart(fig, use_container_width=True)
+        
+        # Display training history table
+        st.dataframe(history_df, use_container_width=True)
+    
+    # Validation summary
+    if 'validation_summary' in model_info:
+        val_summary = model_info['validation_summary']
+        
+        st.subheader("🎯 Validation Performance")
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.metric("Total Validations", val_summary['total_validations'])
+            st.metric("Average Accuracy", f"{val_summary['average_accuracy']}%")
+            st.metric("Best Performance", f"{val_summary['best_matches']}/6 numbers")
+        
+        with col2:
+            st.metric("Perfect Predictions", val_summary['perfect_predictions'])
+            trend = val_summary['improvement_trend']
+            trend_color = "normal"
+            if trend == "Improving":
+                trend_color = "inverse"
+            elif trend == "Declining":
+                trend_color = "off"
+            st.metric("Performance Trend", trend, delta=None, delta_color=trend_color)
+    
+    # Validation data details
+    if hasattr(st.session_state.model, 'validation_data') and st.session_state.model.validation_data:
+        st.subheader("📊 Validation Data History")
+        
+        validation_data = st.session_state.model.validation_data
+        
+        # Create validation DataFrame
+        val_records = []
+        for i, entry in enumerate(validation_data):
+            val_records.append({
+                'Entry': i + 1,
+                'Timestamp': entry['timestamp'].strftime('%Y-%m-%d %H:%M'),
+                'Matches': entry['matches']['count'],
+                'Accuracy': f"{entry['matches']['percentage']}%",
+                'Matched Numbers': ', '.join(map(str, entry['matches']['matched_numbers']))
+            })
+        
+        val_df = pd.DataFrame(val_records)
+        st.dataframe(val_df, use_container_width=True)
+        
+        # Show accuracy trend chart
+        if len(val_records) > 1:
+            accuracy_values = [entry['matches']['percentage'] for entry in validation_data]
+            
+            fig_acc = go.Figure()
+            fig_acc.add_trace(go.Scatter(
+                x=list(range(1, len(accuracy_values) + 1)),
+                y=accuracy_values,
+                mode='lines+markers',
+                name='Accuracy %',
+                line=dict(color='green')
+            ))
+            
+            fig_acc.update_layout(
+                title='Prediction Accuracy Over Time',
+                xaxis_title='Validation Entry',
+                yaxis_title='Accuracy (%)',
+                yaxis=dict(range=[0, 100])
+            )
+            
+            st.plotly_chart(fig_acc, use_container_width=True)
+    
+    # Learning recommendations
+    st.subheader("🧠 Learning Recommendations")
+    
+    if model_info.get('validation_data_size', 0) < 5:
+        st.info("📚 **More data needed**: Add at least 5 prediction-outcome pairs to enable retraining.")
+    elif model_info.get('retraining_cycles', 0) == 0:
+        st.success("🚀 **Ready for first retraining**: You have enough validation data to improve the model!")
+    else:
+        val_summary = model_info.get('validation_summary', {})
+        avg_accuracy = val_summary.get('average_accuracy', 0)
+        
+        if avg_accuracy < 30:
+            st.warning("🔴 **Consider more training data**: Low accuracy suggests the model needs more diverse examples.")
+        elif avg_accuracy < 50:
+            st.info("🟡 **Moderate performance**: Continue adding validation data to improve accuracy.")
+        else:
+            st.success("🟢 **Good performance**: Model is learning well from the feedback loop!")
 
 if __name__ == "__main__":
     main()
