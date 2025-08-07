@@ -1,3 +1,32 @@
+# DOCUMENTATION MAINTENANCE INSTRUCTIONS
+
+**⚠️ CRITICAL: This file MUST be updated whenever changes are made to the project.**
+
+## For AI Agents and Developers:
+1. **ALWAYS** update this documentation when making ANY changes to the codebase
+2. **IMMEDIATELY** add entries to the Changelog section with accurate timestamps
+3. **VERIFY** that all sections reflect the current project state before completing any task
+4. **UPDATE** architecture descriptions when adding/removing features or dependencies
+5. **DOCUMENT** user preferences and decisions for future reference
+
+## Auto-Update Protocol:
+- When reading this file, check if updates are needed
+- Before ending any session, ensure documentation is current
+- Include specific timestamps in YYYY-MM-DD HH:MM format
+- Reference specific files and changes made
+
+---
+
+# Changelog
+
+## 2025-08-07 Recent Updates
+- **Documentation Structure**: Added mandatory documentation maintenance instructions and changelog section
+- **Workflow Status**: Streamlit ML App workflow is running successfully on port 5000
+- **Server Configuration**: Application properly configured to bind to 0.0.0.0:5000 for deployment
+- **Project State**: All core ML prediction functionality is operational with multi-page Streamlit interface
+
+---
+
 # Overview
 
 This is a Streamlit web application that implements a machine learning system for predicting and analyzing 7-number sequences. The application allows users to input training data manually or via CSV upload, train various ML models on this data, generate predictions with probability estimates, and visualize the results. The system is designed for pattern recognition in numeric sequences, with predictions constrained to integers between 1 and 51, making it suitable for lottery number analysis, time series prediction, or other sequential data patterns within this range.
