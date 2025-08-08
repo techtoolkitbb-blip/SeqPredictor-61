@@ -582,47 +582,156 @@ def model_training_page():
             help="Percentage of data to use for testing"
         )
     
-    # Advanced parameters
-    with st.expander("🧠 Advanced Parameters - Enhanced for Maximum Intelligence"):
+    # Advanced parameters with detailed explanations
+    with st.expander("🧠 Advanced Parameters - Understanding How Each Setting Affects Predictions"):
         if model_type == "Neural Network":
-            st.info("🚀 Enhanced Neural Network with Multi-Layer Architecture for Superior Learning")
+            st.markdown("### 🚀 Neural Network Configuration")
+            st.info("Neural networks learn complex patterns by passing data through layers of interconnected neurons. Each parameter below controls how the network learns and makes predictions.")
             
             col1, col2 = st.columns(2)
             with col1:
-                # Architecture options
+                st.markdown("#### 🏗️ Network Architecture")
+                st.write("**How it affects predictions:** Larger networks can learn more complex patterns but need more data and time to train.")
+                
                 architecture = st.selectbox(
                     "Network Architecture:", 
-                    ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Custom"]
+                    ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Custom"],
+                    help="Number of neurons in each layer. More neurons = more learning capacity but slower training."
                 )
                 
                 if architecture == "Custom":
-                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, 300)
-                    layer2 = st.slider("Layer 2 Neurons", 50, 800, 200)
-                    layer3 = st.slider("Layer 3 Neurons", 50, 500, 100)
+                    st.write("💡 **Tip:** Start with smaller numbers and increase if predictions aren't accurate enough.")
+                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, 300, help="First layer processes raw input. More neurons = more initial pattern detection.")
+                    layer2 = st.slider("Layer 2 Neurons", 50, 800, 200, help="Middle layer combines patterns. Should be smaller than first layer.")
+                    layer3 = st.slider("Layer 3 Neurons", 50, 500, 100, help="Final layer prepares output. Should be smallest.")
                     hidden_layers = (layer1, layer2, layer3)
                 elif architecture == "Large (300-200-100)":
                     hidden_layers = (300, 200, 100)
+                    st.write("✅ **Good for:** Most datasets with 50-500 sequences")
                 elif architecture == "Extra Large (500-300-200)":
                     hidden_layers = (500, 300, 200)
+                    st.write("✅ **Good for:** Large datasets with 500+ sequences")
                 else:  # Mega
                     hidden_layers = (800, 500, 300)
+                    st.write("✅ **Good for:** Very large datasets with 1000+ sequences")
                 
-                max_iterations = st.slider("Max Iterations", 500, 5000, 2000)
-                learning_rate = st.selectbox("Learning Rate", [0.0001, 0.001, 0.01], index=1)
+                st.markdown("#### ⏱️ Training Control")
+                max_iterations = st.slider("Max Iterations", 500, 5000, 2000, 
+                    help="How many times the network sees the data. More iterations = better learning but longer training time.")
+                st.write("💡 **Effect:** Higher values improve accuracy but take longer. The network stops early if it's not improving.")
+                
+                learning_rate = st.selectbox("Learning Rate", [0.0001, 0.001, 0.01], index=1,
+                    help="How fast the network learns from mistakes.")
+                if learning_rate == 0.001:
+                    st.write("✅ **Recommended:** Balanced learning speed")
+                elif learning_rate == 0.0001:
+                    st.write("🐌 **Slow learning:** More stable but takes longer")
+                else:
+                    st.write("🏃 **Fast learning:** Quicker but might miss optimal patterns")
             
             with col2:
-                solver = st.selectbox("Optimizer", ["adam", "lbfgs", "sgd"], index=0)
-                activation = st.selectbox("Activation Function", ["relu", "tanh", "logistic"], index=0)
-                alpha = st.selectbox("L2 Regularization", [0.00001, 0.0001, 0.001], index=1)
-                early_stopping_patience = st.slider("Early Stopping Patience", 10, 50, 20)
+                st.markdown("#### 🎯 Learning Strategy")
+                solver = st.selectbox("Optimizer", ["adam", "lbfgs", "sgd"], index=0,
+                    help="Algorithm used to adjust the network during learning.")
+                if solver == "adam":
+                    st.write("✅ **Best choice:** Adapts learning speed automatically, works well for most cases")
+                elif solver == "lbfgs":
+                    st.write("🎯 **Good for small datasets:** Very precise but uses more memory")
+                else:
+                    st.write("⚡ **Basic option:** Simple but requires careful tuning")
+                
+                activation = st.selectbox("Activation Function", ["relu", "tanh", "logistic"], index=0,
+                    help="How neurons process information.")
+                if activation == "relu":
+                    st.write("✅ **Recommended:** Fast and effective for most patterns")
+                elif activation == "tanh":
+                    st.write("🔄 **Alternative:** Good for data with negative values")
+                else:
+                    st.write("📊 **Classic:** Smooth but can be slow to learn")
+                
+                st.markdown("#### 🛡️ Overfitting Prevention")
+                alpha = st.selectbox("L2 Regularization", [0.00001, 0.0001, 0.001], index=1,
+                    help="Prevents the model from memorizing training data instead of learning patterns.")
+                if alpha == 0.0001:
+                    st.write("✅ **Balanced:** Good prevention without restricting learning")
+                elif alpha == 0.00001:
+                    st.write("🎯 **Light:** Minimal restriction, allows complex learning")
+                else:
+                    st.write("🛡️ **Strong:** Heavy restriction, simpler patterns only")
+                
+                early_stopping_patience = st.slider("Early Stopping Patience", 10, 50, 20,
+                    help="How many iterations to wait without improvement before stopping.")
+                st.write("💡 **Effect:** Lower values stop training sooner, higher values allow more time to find better patterns.")
                 
         elif model_type == "Random Forest":
-            n_estimators = st.slider("Number of Trees", 10, 500, 200)  # Increased default
-            max_depth = st.slider("Max Depth", 3, 30, 15)  # Increased default
+            st.markdown("### 🌲 Random Forest Configuration")
+            st.info("Random Forest creates many decision trees and combines their predictions. It's excellent for finding clear patterns and rules.")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                n_estimators = st.slider("Number of Trees", 10, 500, 200,
+                    help="How many decision trees to create. More trees = more stable predictions.")
+                st.write("💡 **Effect:** More trees improve accuracy and stability but increase training time.")
+                if n_estimators < 100:
+                    st.warning("⚠️ Consider using 100+ trees for better stability")
+                elif n_estimators > 300:
+                    st.info("ℹ️ High number of trees - will be very stable but slower")
+                else:
+                    st.success("✅ Good balance of accuracy and speed")
+            
+            with col2:
+                max_depth = st.slider("Max Depth", 3, 30, 15,
+                    help="How deep each tree can grow. Deeper trees can learn more complex patterns.")
+                st.write("💡 **Effect:** Deeper trees learn more details but might memorize training data.")
+                if max_depth < 10:
+                    st.info("🌱 Shallow trees - simple patterns only")
+                elif max_depth > 20:
+                    st.warning("🌳 Very deep trees - might overfit to training data")
+                else:
+                    st.success("✅ Good depth for learning complex patterns")
+                    
         else:  # SVR
-            kernel = st.selectbox("Kernel", ["rbf", "linear", "poly"])
-            C = st.slider("Regularization (C)", 0.1, 10.0, 1.0)
+            st.markdown("### 📐 Support Vector Regression Configuration")
+            st.info("SVR finds the best line/curve that fits through your data points. It's great for smooth, continuous patterns.")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                kernel = st.selectbox("Kernel", ["rbf", "linear", "poly"],
+                    help="Shape of the pattern SVR looks for in your data.")
+                if kernel == "rbf":
+                    st.write("✅ **Recommended:** Finds curved, non-linear patterns (most lottery data)")
+                elif kernel == "linear":
+                    st.write("📏 **Simple:** Only finds straight-line patterns")
+                else:
+                    st.write("🌊 **Complex:** Finds polynomial curve patterns")
+            
+            with col2:
+                C = st.slider("Regularization (C)", 0.1, 10.0, 1.0,
+                    help="How strictly to fit the training data.")
+                st.write("💡 **Effect:** Higher C fits training data more closely, lower C creates smoother predictions.")
+                if C < 1.0:
+                    st.info("🎯 Conservative - smoother, more general predictions")
+                elif C > 5.0:
+                    st.warning("⚠️ Aggressive - might memorize training data")
+                else:
+                    st.success("✅ Balanced approach")
     
+    # Set default parameters outside expander to ensure they're always defined
+    if model_type == "Neural Network":
+        hidden_layers = (300, 200, 100)
+        max_iterations = 2000
+        learning_rate = 0.001
+        solver = "adam"
+        activation = "relu"
+        alpha = 0.0001
+        early_stopping_patience = 20
+    elif model_type == "Random Forest":
+        n_estimators = 200
+        max_depth = 15
+    else:  # SVR
+        kernel = "rbf"
+        C = 1.0
+
     if st.button("🚀 Train Model", type="primary"):
         with st.spinner("Training model..."):
             try:
@@ -1450,36 +1559,43 @@ def display_current_data():
 def extract_prediction_from_row(row):
     """
     Extract prediction numbers from a CSV row.
-    Handles different CSV formats - now extracts all 7 numbers.
+    Handles different CSV formats - extracts exactly 7 numbers.
     """
     prediction = []
     
-    # Try different column naming patterns
+    # Try different column naming patterns, but only add one value per position
     for i in range(1, 8):  # Look for 7 numbers
-        # Try Num1, Num2, etc.
+        value_found = False
+        
+        # Try Num1, Num2, etc. first
         col_name = f'Num{i}'
-        if col_name in row and pd.notna(row[col_name]):
+        if not value_found and col_name in row and pd.notna(row[col_name]):
             try:
                 prediction.append(int(row[col_name]))
+                value_found = True
             except (ValueError, TypeError):
-                continue
+                pass
         
-        # Try Num_1, Num_2, etc.
-        col_name = f'Num_{i}'
-        if col_name in row and pd.notna(row[col_name]):
-            try:
-                prediction.append(int(row[col_name]))
-            except (ValueError, TypeError):
-                continue
+        # Try Num_1, Num_2, etc. if first pattern didn't work
+        if not value_found:
+            col_name = f'Num_{i}'
+            if col_name in row and pd.notna(row[col_name]):
+                try:
+                    prediction.append(int(row[col_name]))
+                    value_found = True
+                except (ValueError, TypeError):
+                    pass
         
-        # Try column positions (0-based index)
-        if i-1 < len(row) and pd.notna(row.iloc[i-1]):
+        # Try column positions (0-based index) as last resort
+        if not value_found and i-1 < len(row) and pd.notna(row.iloc[i-1]):
             try:
                 prediction.append(int(row.iloc[i-1]))
+                value_found = True
             except (ValueError, TypeError):
-                continue
+                pass
     
-    return prediction if len(prediction) >= 7 else None
+    # Return exactly 7 numbers or None
+    return prediction[:7] if len(prediction) >= 7 else None
 
 def retraining_monitor_page():
     """
