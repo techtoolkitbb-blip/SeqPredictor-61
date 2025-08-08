@@ -21,8 +21,10 @@
 
 ## 2025-08-08 Latest Updates
 - **Web Scraper Integration**: Added automatic lottery data scraping from South Africa Lotto website
-- **Customizable Date Range**: Users can specify from/to dates for historical data collection
+- **Customizable Date Range**: Users can specify from/to dates for historical data collection  
 - **Intelligent Data Parsing**: Extracts 6 main numbers + 1 bonus number from HTML table structure
+- **Targeted Table Parsing**: Correctly identifies and parses the lottery results table (3rd table)
+- **HTML Structure Handling**: Properly extracts numbers from <b> tags and bonus from button elements
 - **Auto-Training Integration**: Scraped data automatically added to ML training dataset
 - **Mobile Download Fix**: Implemented comprehensive mobile-friendly download system for all data exports
 - **Enhanced User Experience**: Added multiple download options: mobile-optimized links, desktop downloads, and copy-to-clipboard functionality
