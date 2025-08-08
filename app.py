@@ -56,6 +56,48 @@ def create_mobile_download_link(data, filename, file_type="csv", label="📱 Dow
     
     return download_link
 
+def debug_page_content(url):
+    """
+    Debug function to see what's actually on the page.
+    """
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1'
+        }
+        response = requests.get(url, headers=headers, timeout=30)
+        response.raise_for_status()
+        
+        # Use trafilatura to extract text content
+        text_content = trafilatura.extract(response.content)
+        
+        # Parse HTML with BeautifulSoup
+        soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Find all elements that might contain lottery data
+        tables = soup.find_all('table')
+        divs_with_data = soup.find_all('div', class_=re.compile(r'.*table.*|.*result.*|.*draw.*', re.I))
+        spans_with_numbers = soup.find_all('span', string=re.compile(r'\d+'))
+        
+        debug_info = {
+            'response_length': len(response.content),
+            'tables_found': len(tables),
+            'divs_with_data': len(divs_with_data),
+            'spans_with_numbers': len(spans_with_numbers),
+            'text_content_length': len(text_content) if text_content else 0,
+            'text_preview': text_content[:500] if text_content else 'No text extracted',
+            'html_preview': str(soup)[:1000] if soup else 'No soup'
+        }
+        
+        return debug_info
+        
+    except Exception as e:
+        return {'error': str(e)}
+
 def scrape_lottery_data(from_date, to_date):
     """
     Scrape lottery numbers from the South Africa Lotto website.
@@ -83,10 +125,48 @@ def scrape_lottery_data(from_date, to_date):
         # Parse HTML
         soup = BeautifulSoup(response.content, 'html.parser')
         
-        # Debug: Let's find all tables
+        # First, try to extract readable text with trafilatura
+        text_content = trafilatura.extract(response.content)
+        
+        # Look for lottery data in different ways
         tables = soup.find_all('table')
+        
+        # If no tables, try looking for data in text content
+        if not tables and text_content:
+            # Try to find lottery sequences in the extracted text
+            sequences = []
+            lines = text_content.split('\n')
+            
+            for line in lines:
+                # Look for lines with dates and numbers
+                if any(month in line.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                    # Extract numbers from this line
+                    numbers = re.findall(r'\b\d{1,2}\b', line)
+                    if len(numbers) >= 7:
+                        try:
+                            # Convert to integers and take first 7
+                            number_sequence = [int(n) for n in numbers[:7]]
+                            # Validate range (lottery numbers should be 1-52)
+                            if all(1 <= n <= 52 for n in number_sequence):
+                                sequences.append(number_sequence)
+                        except ValueError:
+                            continue
+            
+            if sequences:
+                return sequences, None
+        
         if not tables:
-            return [], f"No tables found on the page. Response length: {len(response.content)}"
+            # Enhanced debug info
+            debug_info = f"No tables found. Response length: {len(response.content)}. "
+            if text_content:
+                debug_info += f"Text content length: {len(text_content)}. "
+                # Show a sample of the text to see what we got
+                sample_text = text_content[:300] if len(text_content) > 300 else text_content
+                debug_info += f"Sample text: {sample_text}"
+            else:
+                debug_info += "No text content extracted."
+            
+            return [], debug_info
         
         sequences = []
         
@@ -442,7 +522,11 @@ def data_upload_page():
                 help="End date for data scraping"
             )
         
-        scrape_submitted = st.form_submit_button("🌐 Scrape Lottery Data", type="primary")
+        col1, col2 = st.columns(2)
+        with col1:
+            scrape_submitted = st.form_submit_button("🌐 Scrape Lottery Data", type="primary")
+        with col2:
+            debug_submitted = st.form_submit_button("🔍 Debug Page Content", type="secondary")
         
         if scrape_submitted:
             if from_date > to_date:
@@ -471,6 +555,28 @@ def data_upload_page():
                             st.dataframe(preview_df, use_container_width=True)
                         
                         st.rerun()
+        
+        if debug_submitted:
+            if from_date > to_date:
+                st.error("❌ From date cannot be after to date")
+            else:
+                with st.spinner("Debugging page content..."):
+                    from_date_str = from_date.strftime("%Y-%m-%d")
+                    to_date_str = to_date.strftime("%Y-%m-%d")
+                    url = f"https://portalseven.com/lottery/southafrica_lotto_winning_numbers.jsp?fromDate={from_date_str}&toDate={to_date_str}&viewType=3"
+                    
+                    debug_info = debug_page_content(url)
+                    
+                    st.subheader("🔍 Debug Information")
+                    st.json(debug_info)
+                    
+                    if 'text_preview' in debug_info:
+                        st.subheader("📄 Text Content Preview")
+                        st.text_area("Extracted text from page:", debug_info['text_preview'], height=200)
+                    
+                    if 'html_preview' in debug_info:
+                        st.subheader("🌐 HTML Preview")
+                        st.text_area("Raw HTML from page:", debug_info['html_preview'], height=200)
     
     # Display current data
     display_current_data()
