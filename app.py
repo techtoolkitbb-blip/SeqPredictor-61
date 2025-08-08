@@ -8,6 +8,11 @@ from data_handler import DataHandler
 import io
 import base64
 import json
+import trafilatura
+import requests
+from bs4 import BeautifulSoup
+import re
+from datetime import datetime, date
 
 def create_mobile_download_link(data, filename, file_type="csv", label="📱 Download for Mobile"):
     """
@@ -50,6 +55,70 @@ def create_mobile_download_link(data, filename, file_type="csv", label="📱 Dow
     '''
     
     return download_link
+
+def scrape_lottery_data(from_date, to_date):
+    """
+    Scrape lottery numbers from the South Africa Lotto website.
+    """
+    try:
+        # Format dates for URL
+        from_date_str = from_date.strftime("%Y-%m-%d")
+        to_date_str = to_date.strftime("%Y-%m-%d")
+        
+        # Construct URL
+        url = f"https://portalseven.com/lottery/southafrica_lotto_winning_numbers.jsp?fromDate={from_date_str}&toDate={to_date_str}&viewType=3"
+        
+        # Send request
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        }
+        response = requests.get(url, headers=headers, timeout=30)
+        response.raise_for_status()
+        
+        # Parse HTML
+        soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Find the table with lottery results
+        table = soup.find('table')
+        if not table:
+            return [], "No table found on the page"
+        
+        sequences = []
+        rows = table.find_all('tr')
+        
+        # Skip header row
+        for row in rows[1:]:
+            cells = row.find_all('td')
+            if len(cells) >= 8:  # Date + 6 numbers + bonus
+                try:
+                    # Extract the 6 main numbers (columns 1-6)
+                    numbers = []
+                    for i in range(1, 7):  # Skip date column, get numbers 1-6
+                        cell_text = cells[i].get_text(strip=True)
+                        if cell_text.isdigit():
+                            numbers.append(int(cell_text))
+                    
+                    # Extract bonus number (last column, inside <b> tag)
+                    bonus_cell = cells[-1]  # Last column
+                    bonus_b_tag = bonus_cell.find('b')
+                    if bonus_b_tag:
+                        bonus_text = bonus_b_tag.get_text(strip=True)
+                        if bonus_text.isdigit():
+                            numbers.append(int(bonus_text))
+                    
+                    # Ensure we have exactly 7 numbers
+                    if len(numbers) == 7:
+                        sequences.append(numbers)
+                        
+                except (ValueError, IndexError) as e:
+                    continue  # Skip malformed rows
+        
+        return sequences, None
+        
+    except requests.RequestException as e:
+        return [], f"Network error: {str(e)}"
+    except Exception as e:
+        return [], f"Scraping error: {str(e)}"
 
 def create_download_section(data, filename, file_type="csv", label_prefix="Download"):
     """
@@ -277,6 +346,57 @@ def data_upload_page():
         file_type="csv",
         label_prefix="Sample CSV"
     )
+    
+    # Web scraping section
+    st.subheader("🌐 Auto-Scrape Lottery Data")
+    st.write("Automatically fetch historical lottery numbers from South Africa Lotto")
+    
+    with st.form("web_scraping_form"):
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            from_date = st.date_input(
+                "From Date:",
+                value=date(2020, 1, 1),
+                help="Start date for data scraping"
+            )
+        
+        with col2:
+            to_date = st.date_input(
+                "To Date:",
+                value=date.today(),
+                help="End date for data scraping"
+            )
+        
+        scrape_submitted = st.form_submit_button("🌐 Scrape Lottery Data", type="primary")
+        
+        if scrape_submitted:
+            if from_date > to_date:
+                st.error("❌ From date cannot be after to date")
+            else:
+                with st.spinner("Scraping lottery data... This may take a moment"):
+                    scraped_sequences, error = scrape_lottery_data(from_date, to_date)
+                    
+                    if error:
+                        st.error(f"❌ Error scraping data: {error}")
+                    elif not scraped_sequences:
+                        st.warning("⚠️ No lottery data found for the selected date range")
+                    else:
+                        # Add scraped data to training data
+                        initial_count = len(st.session_state.training_data)
+                        st.session_state.training_data.extend(scraped_sequences)
+                        
+                        st.success(f"✅ Successfully scraped {len(scraped_sequences)} lottery sequences!")
+                        st.info(f"📊 Total training data: {initial_count} + {len(scraped_sequences)} = {len(st.session_state.training_data)} sequences")
+                        
+                        # Show preview of scraped data
+                        if scraped_sequences:
+                            st.subheader("📋 Preview of Scraped Data (Last 10)")
+                            preview_df = pd.DataFrame(scraped_sequences[-10:])
+                            preview_df.columns = [f'Num {i+1}' for i in range(6)] + ['Bonus']
+                            st.dataframe(preview_df, use_container_width=True)
+                        
+                        st.rerun()
     
     # Display current data
     display_current_data()
