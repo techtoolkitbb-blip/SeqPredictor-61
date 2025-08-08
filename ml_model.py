@@ -755,7 +755,21 @@ class SequencePredictor:
         
         # Retrain the model
         try:
-            results = self.train(enriched_data, **current_params)
+            # Extract non-nested parameters for train method
+            train_params = {
+                'model_type': current_params.get('model_type', 'Neural Network'),
+                'hidden_layer_sizes': current_params.get('hidden_layer_sizes'),
+                'max_iter': current_params.get('max_iter'),
+                'learning_rate_init': current_params.get('learning_rate_init'),
+                'alpha': current_params.get('alpha'),
+                'solver': current_params.get('solver'),
+                'activation': current_params.get('activation')
+            }
+            
+            # Remove None values to avoid overriding defaults
+            train_params = {k: v for k, v in train_params.items() if v is not None}
+            
+            results = self.train(enriched_data, **train_params)
             
             # Log retraining results
             results['retraining_info'] = {

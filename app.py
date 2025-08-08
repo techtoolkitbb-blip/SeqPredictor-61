@@ -970,27 +970,10 @@ def predictions_page():
     
     st.info("🎯 All predictions will be unique integers between 1 and 52 (no duplicates in each sequence). Model generates 7 numbers and highlights the 6 most probable ones. Each position has minimum 25% confidence.")
     
-    with st.expander("📊 Understanding Probabilities"):
-        st.write("""
-        **How Probabilities Work:**
-        
-        - **Individual Probability**: Shows how confident the model is that each specific number will appear in that position
-        - **Overall Confidence**: The average confidence across all 6 selected positions for that prediction
-        - **Calculation Method**: The model generates 100 different predictions using slight variations, then calculates how often each number appears in each position
-        - **Duplicate Prevention**: If the same number would appear twice, the system keeps the higher probability occurrence and replaces the lower probability one with the next best alternative
-        
-        **What the percentages mean:**
-        - **70%+**: High confidence - the model strongly believes this number will appear
-        - **50-70%**: Moderate confidence - reasonable likelihood based on patterns
-        - **25-50%**: Lower confidence - meets minimum threshold but less certain
-        - **Below 25%**: Numbers below this threshold are filtered out
-        
-        The model generates 7 numbers with minimum 25% confidence, then highlights the 6 highest probability ones. All sequences show 7 unique numbers with the top 6 highlighted.
-        """)
+    # CONTROLS AND SUMMARY AT THE TOP
+    st.subheader("🎯 Prediction Controls")
     
-    st.subheader("Single Prediction")
-    
-    col1, col2 = st.columns([2, 1])
+    col1, col2, col3 = st.columns([2, 1, 1])
     
     with col1:
         num_predictions = st.slider(
@@ -1011,75 +994,22 @@ def predictions_page():
                 except Exception as e:
                     st.error(f"❌ Error generating predictions: {str(e)}")
     
-    # Display predictions
+    with col3:
+        if st.session_state.predictions:
+            if st.button("🗑️ Clear All", help="Clear all generated predictions"):
+                st.session_state.predictions = []
+                st.rerun()
+    
+    # PREDICTION SUMMARY STATISTICS AT THE TOP
     if st.session_state.predictions:
-        st.subheader("📈 Generated Predictions with Probabilities")
-        
-        # Create a more detailed display
-        for idx, pred in enumerate(st.session_state.predictions):
-            st.subheader(f"Prediction {idx + 1}")
-            
-            # Check if this is new format with probabilities
-            if isinstance(pred, dict) and 'all_7_numbers' in pred:
-                all_7_numbers = pred['all_7_numbers']
-                all_7_probabilities = pred['all_7_probabilities']
-                top_6_numbers = pred['numbers']
-                confidence = pred['overall_confidence']
-                
-                # Display all 7 numbers with highlighting for top 6
-                st.write("**7-Number Prediction Sequence:**")
-                
-                # Create highlighted display
-                number_display = []
-                for i, (num, prob) in enumerate(zip(all_7_numbers, all_7_probabilities)):
-                    if num in top_6_numbers:
-                        # Highlight top 6 most probable
-                        number_display.append(f":green[**{num}** ({prob}%)]")
-                    else:
-                        # Regular display for 7th number
-                        number_display.append(f"{num} ({prob}%)")
-                
-                st.markdown(" • ".join(number_display))
-                
-                col1, col2 = st.columns([3, 1])
-                
-                with col1:
-                    st.info("🎯 **Green highlighted numbers** are the 6 most probable predictions")
-                
-                with col2:
-                    st.metric("Top 6 Avg Confidence", f"{confidence}%")
-                    # Show unique validation
-                    if pred.get('unique_numbers', True):
-                        st.success("✅ All Unique")
-                    else:
-                        st.warning("⚠️ Check Duplicates")
-                
-                # Create a detailed table for all 7 numbers
-                detail_df = pd.DataFrame({
-                    'Position': [f'Pos {i+1}' for i in range(7)],
-                    'Number': all_7_numbers,
-                    'Probability': [f"{prob}%" for prob in all_7_probabilities],
-                    'Status': ['Top 6 ⭐' if num in top_6_numbers else 'Lower Prob' for num in all_7_numbers]
-                })
-                st.dataframe(detail_df, use_container_width=True, hide_index=True)
-                
-            else:
-                # Legacy format - just numbers
-                if isinstance(pred, list) and len(pred) == 7:
-                    numbers_str = " - ".join([str(num) for num in pred])
-                    st.write(f"**Numbers:** {numbers_str}")
-                    st.info("⚠️ No probability data available for this prediction")
-            
-            st.divider()
-        
-        # Prediction Summary Statistics
-        st.subheader("📊 Prediction Summary Statistics")
+        st.subheader("📊 Prediction Summary")
         
         if st.session_state.model and hasattr(st.session_state.model, 'get_prediction_summary'):
             summary_stats = st.session_state.model.get_prediction_summary(st.session_state.predictions)
             
             if summary_stats:
-                col1, col2, col3 = st.columns(3)
+                # Overview metrics
+                col1, col2, col3, col4 = st.columns(4)
                 
                 with col1:
                     st.metric("Total Predictions", summary_stats['total_predictions'])
@@ -1090,15 +1020,25 @@ def predictions_page():
                 with col3:
                     st.metric("Number Range", "1-52")
                 
-                st.markdown("---")
+                with col4:
+                    # Calculate average confidence across all predictions
+                    total_confidence = 0
+                    count = 0
+                    for pred in st.session_state.predictions:
+                        if isinstance(pred, dict) and 'overall_confidence' in pred:
+                            total_confidence += pred['overall_confidence']
+                            count += 1
+                    avg_confidence = round(total_confidence / count, 1) if count > 0 else 0
+                    st.metric("Avg Confidence", f"{avg_confidence}%")
                 
+                # Most occurring and highest probability numbers
                 col1, col2 = st.columns(2)
                 
                 with col1:
                     st.subheader("🔥 Most Occurring Numbers")
                     if summary_stats['most_occurring']:
                         most_occurring_df = pd.DataFrame(
-                            summary_stats['most_occurring'],
+                            summary_stats['most_occurring'][:5],  # Show top 5
                             columns=['Number', 'Occurrences']
                         )
                         most_occurring_df['Percentage'] = round(
@@ -1109,86 +1049,171 @@ def predictions_page():
                         st.info("No data available")
                 
                 with col2:
-                    st.subheader("⭐ Highest Average Probability")
+                    st.subheader("⭐ Highest Avg Probability")
                     if summary_stats['highest_probability']:
                         highest_prob_df = pd.DataFrame(
-                            summary_stats['highest_probability'],
+                            summary_stats['highest_probability'][:5],  # Show top 5
                             columns=['Number', 'Avg Probability (%)']
                         )
                         st.dataframe(highest_prob_df, use_container_width=True, hide_index=True)
                     else:
                         st.info("No data available")
-        
+    
         # Summary table for download
-        st.subheader("📋 Summary Table")
-        summary_data = []
-        for idx, pred in enumerate(st.session_state.predictions):
-            if isinstance(pred, dict) and 'all_7_numbers' in pred:
-                row = {'Prediction': f'Prediction {idx + 1}'}
-                for i, (num, prob) in enumerate(zip(pred['all_7_numbers'], pred['all_7_probabilities'])):
-                    row[f'Num_{i+1}'] = num
-                    row[f'Prob_{i+1}'] = f"{prob}%"
-                    row[f'Top6_{i+1}'] = 'Yes' if num in pred['numbers'] else 'No'
-                row['Overall_Confidence'] = f"{pred['overall_confidence']}%"
-                summary_data.append(row)
-            else:
-                # Legacy format
-                if isinstance(pred, list) and len(pred) == 7:
-                    row = {'Prediction': f'Prediction {idx + 1}'}
-                    for i, num in enumerate(pred):
-                        row[f'Num_{i+1}'] = num
-                        row[f'Prob_{i+1}'] = "N/A"
-                    row['Overall_Confidence'] = "N/A"
-                    summary_data.append(row)
-        
-        if summary_data:
-            summary_df = pd.DataFrame(summary_data)
-            st.dataframe(summary_df, use_container_width=True)
-        
-        # Download predictions - handle different export formats
-        if summary_data:
-            csv_buffer = io.StringIO()
-            
-            # Check if we have probability data to determine export format
-            has_probabilities = any('all_7_probabilities' in pred for pred in st.session_state.predictions if isinstance(pred, dict))
-            
-            if has_probabilities:
-                # Export in alternating format: PredID, Num1, Prob1, Num2, Prob2, etc.
-                export_data = []
+        if st.session_state.predictions:
+            with st.expander("📋 Download Summary Table", expanded=False):
+                summary_data = []
                 for idx, pred in enumerate(st.session_state.predictions):
                     if isinstance(pred, dict) and 'all_7_numbers' in pred:
-                        row = [f'Prediction_{idx + 1}']
-                        for i, (num, prob) in enumerate(zip(pred['all_7_numbers'], pred['all_7_probabilities'])):
-                            row.extend([num, f"{prob}%", 'Top6' if num in pred['numbers'] else 'Lower'])
-                        export_data.append(row)
+                        all_7_numbers = pred['all_7_numbers']
+                        all_7_probabilities = pred['all_7_probabilities']
+                        top_6_numbers = pred['numbers']
+                        confidence = pred['overall_confidence']
+                        
+                        summary_data.append({
+                            'Prediction_ID': f'Prediction_{idx + 1}',
+                            'Pos_1': all_7_numbers[0] if len(all_7_numbers) > 0 else '',
+                            'Pos_2': all_7_numbers[1] if len(all_7_numbers) > 1 else '',
+                            'Pos_3': all_7_numbers[2] if len(all_7_numbers) > 2 else '',
+                            'Pos_4': all_7_numbers[3] if len(all_7_numbers) > 3 else '',
+                            'Pos_5': all_7_numbers[4] if len(all_7_numbers) > 4 else '',
+                            'Pos_6': all_7_numbers[5] if len(all_7_numbers) > 5 else '',
+                            'Pos_7': all_7_numbers[6] if len(all_7_numbers) > 6 else '',
+                            'Top_6_Numbers': ', '.join(map(str, top_6_numbers)),
+                            'Avg_Confidence': f"{confidence}%"
+                        })
+                    elif isinstance(pred, list) and len(pred) == 7:
+                        summary_data.append({
+                            'Prediction_ID': f'Prediction_{idx + 1}',
+                            'Pos_1': pred[0],
+                            'Pos_2': pred[1],
+                            'Pos_3': pred[2],
+                            'Pos_4': pred[3],
+                            'Pos_5': pred[4],
+                            'Pos_6': pred[5],
+                            'Pos_7': pred[6],
+                            'Top_6_Numbers': ', '.join(map(str, pred[:6])),
+                            'Avg_Confidence': 'N/A'
+                        })
                 
-                headers = ['PredID']
-                for i in range(1, 8):  # All 7 numbers
-                    headers.extend([f'Num{i}', f'Prob{i}', f'Status{i}'])
-                
-                export_df = pd.DataFrame(export_data, columns=headers)
-                
-                # Mobile-friendly download section
-                create_download_section(
-                    data=export_df,
-                    filename="predictions_alternating_format.csv",
-                    file_type="csv",
-                    label_prefix="Predictions (Excel Format)"
-                )
-            else:
-                # Fallback to summary format
                 if summary_data:
                     summary_df = pd.DataFrame(summary_data)
-                    create_download_section(
-                        data=summary_df,
-                        filename="predictions.csv",
-                        file_type="csv",
-                        label_prefix="Predictions CSV"
+                    st.dataframe(summary_df, use_container_width=True)
+                    
+                    # Download options
+                    csv_data = summary_df.to_csv(index=False)
+                    st.download_button(
+                        label="📁 Download as CSV",
+                        data=csv_data,
+                        file_name="predictions_summary.csv",
+                        mime="text/csv"
                     )
+    
+    # UNDERSTANDING PROBABILITIES SECTION
+    with st.expander("📊 Understanding Probabilities"):
+        st.write("""
+        **How Probabilities Work:**
         
-        if st.button("🗑️ Clear Predictions"):
-            st.session_state.predictions = []
-            st.rerun()
+        - **Individual Probability**: Shows how confident the model is that each specific number will appear in that position
+        - **Overall Confidence**: The average confidence across all 6 selected positions for that prediction
+        - **Calculation Method**: The model generates 100 different predictions using slight variations, then calculates how often each number appears in each position
+        - **Duplicate Prevention**: If the same number would appear twice, the system keeps the higher probability occurrence and replaces the lower probability one with the next best alternative
+        
+        **What the percentages mean:**
+        - **70%+**: High confidence - the model strongly believes this number will appear
+        - **50-70%**: Moderate confidence - reasonable likelihood based on patterns
+        - **25-50%**: Lower confidence - meets minimum threshold but less certain
+        - **Below 25%**: Numbers below this threshold are filtered out
+        
+        The model generates 7 numbers with minimum 25% confidence, then highlights the 6 highest probability ones. All sequences show 7 unique numbers with the top 6 highlighted.
+        """)
+    
+    # INDIVIDUAL PREDICTIONS AT THE BOTTOM
+    if st.session_state.predictions:
+        st.markdown("---")
+        st.subheader("📈 Individual Predictions Details")
+        st.write(f"Showing {len(st.session_state.predictions)} predictions with detailed probability information:")
+        
+        # Create a more detailed display
+        for idx, pred in enumerate(st.session_state.predictions):
+            with st.container():
+                col1, col2 = st.columns([3, 1])
+                
+                with col1:
+                    st.write(f"**Prediction {idx + 1}**")
+                
+                with col2:
+                    # Add button to copy this prediction
+                    if isinstance(pred, dict) and 'all_7_numbers' in pred:
+                        numbers_str = ', '.join(map(str, pred['all_7_numbers']))
+                        if st.button(f"📋 Copy", key=f"copy_{idx}", help=f"Copy: {numbers_str}"):
+                            st.info(f"Numbers to copy: {numbers_str}")
+                
+                # Check if this is new format with probabilities
+                if isinstance(pred, dict) and 'all_7_numbers' in pred:
+                    all_7_numbers = pred['all_7_numbers']
+                    all_7_probabilities = pred['all_7_probabilities']
+                    top_6_numbers = pred['numbers']
+                    confidence = pred['overall_confidence']
+                    
+                    # Display all 7 numbers with highlighting for top 6
+                    # Create highlighted display
+                    number_display = []
+                    for i, (num, prob) in enumerate(zip(all_7_numbers, all_7_probabilities)):
+                        if num in top_6_numbers:
+                            # Highlight top 6 most probable
+                            number_display.append(f":green[**{num}** ({prob}%)]")
+                        else:
+                            # Regular display for 7th number
+                            number_display.append(f"{num} ({prob}%)")
+                    
+                    st.markdown("**Numbers:** " + " • ".join(number_display))
+                    
+                    col1, col2, col3 = st.columns([2, 1, 1])
+                    
+                    with col1:
+                        st.info("🎯 **Green numbers** are the 6 most probable")
+                    
+                    with col2:
+                        st.metric("Confidence", f"{confidence}%", help="Average confidence of top 6 numbers")
+                    
+                    with col3:
+                        # Show unique validation
+                        if pred.get('unique_numbers', True):
+                            st.success("✅ Unique")
+                        else:
+                            st.warning("⚠️ Duplicates")
+                    
+                    # Expandable details for this prediction
+                    with st.expander(f"📊 Detailed Breakdown - Prediction {idx + 1}", expanded=False):
+                        detail_df = pd.DataFrame({
+                            'Position': [f'Pos {i+1}' for i in range(7)],
+                            'Number': all_7_numbers,
+                            'Probability': [f"{prob}%" for prob in all_7_probabilities],
+                            'Status': ['⭐ Top 6' if num in top_6_numbers else '• Lower' for num in all_7_numbers]
+                        })
+                        st.dataframe(detail_df, use_container_width=True, hide_index=True)
+                        
+                        # Additional stats for this prediction
+                        col1, col2, col3 = st.columns(3)
+                        with col1:
+                            even_count = len([n for n in all_7_numbers if n % 2 == 0])
+                            st.write(f"**Even numbers:** {even_count}/7")
+                        with col2:
+                            number_range = max(all_7_numbers) - min(all_7_numbers)
+                            st.write(f"**Range:** {number_range}")
+                        with col3:
+                            avg_number = round(sum(all_7_numbers) / 7, 1)
+                            st.write(f"**Average:** {avg_number}")
+                    
+                else:
+                    # Legacy format - just numbers
+                    if isinstance(pred, list) and len(pred) == 7:
+                        numbers_str = " - ".join([str(num) for num in pred])
+                        st.write(f"**Numbers:** {numbers_str}")
+                        st.info("⚠️ No probability data available for this prediction")
+                
+                st.divider()
 
 def results_checker_page():
     st.header("🎯 Supervised Retraining & Results Checker")
