@@ -455,11 +455,28 @@ class SequencePredictor:
         """
         Add validated prediction vs actual result for supervised retraining.
         """
+        # Normalize data formats to ensure consistency
+        def normalize_sequence(seq):
+            if isinstance(seq, (list, tuple, np.ndarray)):
+                seq_list = list(seq) if not isinstance(seq, list) else seq
+                # Ensure all elements are integers and we have exactly 7 numbers
+                if len(seq_list) == 7 and all(isinstance(x, (int, float, np.integer, np.floating)) for x in seq_list):
+                    return [int(x) for x in seq_list]
+            return None
+        
+        predicted_normalized = normalize_sequence(predicted_sequence)
+        actual_normalized = normalize_sequence(actual_sequence)
+        
+        if predicted_normalized is None:
+            raise ValueError(f"Invalid predicted sequence format: {predicted_sequence}")
+        if actual_normalized is None:
+            raise ValueError(f"Invalid actual sequence format: {actual_sequence}")
+        
         validation_entry = {
-            'predicted': predicted_sequence,
-            'actual': actual_sequence,
+            'predicted': predicted_normalized,
+            'actual': actual_normalized,
             'timestamp': pd.Timestamp.now(),
-            'matches': self._calculate_matches(predicted_sequence, actual_sequence),
+            'matches': self._calculate_matches(predicted_normalized, actual_normalized),
             'metadata': prediction_metadata or {}
         }
         
@@ -542,8 +559,17 @@ class SequencePredictor:
         if avg_accuracy > 70:  # If already performing well, be more selective
             retrain_threshold = 0.5
         
-        # Create enriched training dataset
-        enriched_data = self.original_training_data.copy()
+        # Create enriched training dataset - ensure all data is in consistent format
+        enriched_data = []
+        
+        # Add original training data with proper format validation
+        for seq in self.original_training_data:
+            if isinstance(seq, (list, tuple, np.ndarray)):
+                # Convert to list and ensure it's a flat list of numbers
+                seq_list = list(seq) if not isinstance(seq, list) else seq
+                # Ensure we have exactly 7 numbers
+                if len(seq_list) == 7 and all(isinstance(x, (int, float, np.integer, np.floating)) for x in seq_list):
+                    enriched_data.append([int(x) for x in seq_list])
         
         # Add validated predictions that performed reasonably well
         good_predictions = []
@@ -554,14 +580,20 @@ class SequencePredictor:
             actual = entry['actual']
             match_percentage = entry['matches']['percentage']
             
-            # Add actual results to training data (they're real outcomes)
-            enriched_data.append(actual)
+            # Ensure proper format for actual results
+            if isinstance(actual, (list, tuple, np.ndarray)):
+                actual_list = list(actual) if not isinstance(actual, list) else actual
+                if len(actual_list) == 7 and all(isinstance(x, (int, float, np.integer, np.floating)) for x in actual_list):
+                    enriched_data.append([int(x) for x in actual_list])
             
             # If prediction was decent, add it as a learning example
             if match_percentage >= (retrain_threshold * 100):
-                good_predictions.append(predicted)
-                # Create learning pair: use prediction as input, actual as target
-                learning_pairs.append((predicted, actual))
+                if isinstance(predicted, (list, tuple, np.ndarray)):
+                    pred_list = list(predicted) if not isinstance(predicted, list) else predicted
+                    if len(pred_list) == 7 and all(isinstance(x, (int, float, np.integer, np.floating)) for x in pred_list):
+                        good_predictions.append([int(x) for x in pred_list])
+                        # Create learning pair: use prediction as input, actual as target
+                        learning_pairs.append((pred_list, actual_list))
         
         # Add good predictions to training data
         enriched_data.extend(good_predictions)
@@ -579,6 +611,19 @@ class SequencePredictor:
         
         # Increment retraining cycle
         self.retraining_cycles += 1
+        
+        # Validate enriched data before training
+        if not enriched_data:
+            raise ValueError("No valid training data after enrichment - all sequences may be malformed")
+        
+        # Additional validation - ensure all sequences have the same length
+        seq_lengths = [len(seq) for seq in enriched_data]
+        if len(set(seq_lengths)) > 1:
+            raise ValueError(f"Inconsistent sequence lengths detected: {set(seq_lengths)}. All sequences must have exactly 7 numbers.")
+        
+        # Ensure all sequences have exactly 7 numbers
+        if seq_lengths[0] != 7:
+            raise ValueError(f"All sequences must have exactly 7 numbers, but found sequences with {seq_lengths[0]} numbers")
         
         # Retrain the model
         try:
