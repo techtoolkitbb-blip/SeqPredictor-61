@@ -6,6 +6,107 @@ import plotly.express as px
 from ml_model import SequencePredictor
 from data_handler import DataHandler
 import io
+import base64
+import json
+
+def create_mobile_download_link(data, filename, file_type="csv", label="📱 Download for Mobile"):
+    """
+    Create a mobile-friendly download link that works better on mobile devices.
+    """
+    if file_type == "csv":
+        mime_type = "text/csv"
+        if isinstance(data, pd.DataFrame):
+            csv_string = data.to_csv(index=False)
+        else:
+            csv_string = data
+    else:
+        mime_type = "application/octet-stream"
+        csv_string = data
+    
+    # Create base64 encoded download link
+    b64 = base64.b64encode(csv_string.encode()).decode()
+    download_url = f"data:{mime_type};base64,{b64}"
+    
+    # Create download link HTML
+    download_link = f'''
+    <div style="margin: 10px 0;">
+        <a href="{download_url}" download="{filename}" 
+           style="
+               display: inline-block;
+               padding: 0.5rem 1rem;
+               background-color: #ff4b4b;
+               color: white;
+               text-decoration: none;
+               border-radius: 0.5rem;
+               font-weight: bold;
+               border: none;
+               cursor: pointer;
+               margin-right: 10px;
+           ">
+           {label}
+        </a>
+        <small style="color: #666;">← Click to download on mobile</small>
+    </div>
+    '''
+    
+    return download_link
+
+def create_download_section(data, filename, file_type="csv", label_prefix="Download"):
+    """
+    Create a comprehensive download section with multiple options for mobile compatibility.
+    """
+    st.subheader(f"📥 {label_prefix} Options")
+    
+    col1, col2 = st.columns([1, 1])
+    
+    # Prepare data
+    if isinstance(data, pd.DataFrame):
+        csv_data = data.to_csv(index=False)
+    else:
+        csv_data = data
+    
+    with col1:
+        st.write("**📱 Mobile-Friendly Download:**")
+        # Mobile-friendly download link
+        mobile_link = create_mobile_download_link(csv_data, filename, file_type, f"📱 {label_prefix}")
+        st.markdown(mobile_link, unsafe_allow_html=True)
+        
+        # Additional mobile instructions
+        with st.expander("📱 Mobile Download Instructions"):
+            st.write("""
+            **For Mobile Users:**
+            1. **Tap the red download button** above
+            2. **Choose "Save to Files"** or "Download" when prompted
+            3. **Check your Downloads folder** or Files app
+            
+            **If download doesn't work:**
+            - Try using the "Copy Data" option →
+            - Paste into Notes app, then save as file
+            - Or email yourself the data using the copy option
+            """)
+    
+    with col2:
+        st.write("**💻 Traditional Download:**")
+        # Traditional Streamlit download button for desktop
+        st.download_button(
+            label=f"💻 {label_prefix} (Desktop)",
+            data=csv_data,
+            file_name=filename,
+            mime="text/csv" if file_type == "csv" else "application/octet-stream"
+        )
+        
+        # Copy to clipboard option
+        st.write("**📋 Copy to Clipboard:**")
+        if st.button(f"📋 Copy {label_prefix} Data", key=f"copy_{filename}"):
+            # Display data for copying
+            st.text_area(
+                "Copy this data (Select All + Copy):",
+                value=csv_data,
+                height=200,
+                key=f"copy_area_{filename}"
+            )
+            st.success("✅ Data displayed above - select all text and copy!")
+            st.info("💡 Tip: After copying, paste into Notes app or email to save")
 
 def main():
     st.title("🔢 7-Number Sequence ML Predictor")
@@ -169,13 +270,12 @@ def data_upload_page():
     
     st.dataframe(sample_data)
     
-    csv_buffer = io.StringIO()
-    sample_data.to_csv(csv_buffer, index=False)
-    st.download_button(
-        label="📥 Download Sample CSV",
-        data=csv_buffer.getvalue(),
-        file_name="sample_sequences.csv",
-        mime="text/csv"
+    # Mobile-friendly download section for sample CSV
+    create_download_section(
+        data=sample_data,
+        filename="sample_sequences.csv",
+        file_type="csv",
+        label_prefix="Sample CSV"
     )
     
     # Display current data
@@ -515,23 +615,24 @@ def predictions_page():
                     headers.extend([f'Num{i}', f'Prob{i}', f'Status{i}'])
                 
                 export_df = pd.DataFrame(export_data, columns=headers)
-                export_df.to_csv(csv_buffer, index=False)
                 
-                st.download_button(
-                    label="📥 Download Predictions (Excel Compatible Format)",
-                    data=csv_buffer.getvalue(),
-                    file_name="predictions_alternating_format.csv",
-                    mime="text/csv"
+                # Mobile-friendly download section
+                create_download_section(
+                    data=export_df,
+                    filename="predictions_alternating_format.csv",
+                    file_type="csv",
+                    label_prefix="Predictions (Excel Format)"
                 )
             else:
                 # Fallback to summary format
-                summary_df.to_csv(csv_buffer, index=False)
-                st.download_button(
-                    label="📥 Download Predictions CSV",
-                    data=csv_buffer.getvalue(),
-                    file_name="predictions.csv",
-                    mime="text/csv"
-                )
+                if summary_data:
+                    summary_df = pd.DataFrame(summary_data)
+                    create_download_section(
+                        data=summary_df,
+                        filename="predictions.csv",
+                        file_type="csv",
+                        label_prefix="Predictions CSV"
+                    )
         
         if st.button("🗑️ Clear Predictions"):
             st.session_state.predictions = []
@@ -732,14 +833,12 @@ def results_checker_page():
                                 else:
                                     st.write("No matches")
                 
-                # Download detailed results
-                csv_buffer = io.StringIO()
-                results_table.to_csv(csv_buffer, index=False)
-                st.download_button(
-                    label="📥 Download Results Analysis CSV",
-                    data=csv_buffer.getvalue(),
-                    file_name="results_analysis.csv",
-                    mime="text/csv"
+                # Mobile-friendly download detailed results
+                create_download_section(
+                    data=results_table,
+                    filename="results_analysis.csv",
+                    file_type="csv",
+                    label_prefix="Results Analysis CSV"
                 )
                 
             else:
@@ -1064,13 +1163,12 @@ def display_current_data():
         full_df = pd.DataFrame(st.session_state.training_data)
         full_df.columns = [f'Num {i+1}' for i in range(7)]
         
-        csv_buffer = io.StringIO()
-        full_df.to_csv(csv_buffer, index=False)
-        st.download_button(
-            label="📥 Download All Training Data",
-            data=csv_buffer.getvalue(),
-            file_name="training_data.csv",
-            mime="text/csv"
+        # Mobile-friendly download training data
+        create_download_section(
+            data=full_df,
+            filename="training_data.csv",
+            file_type="csv",
+            label_prefix="All Training Data"
         )
     else:
         st.info("ℹ️ No training data available yet.")
