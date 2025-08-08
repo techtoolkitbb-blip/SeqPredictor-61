@@ -70,7 +70,12 @@ def scrape_lottery_data(from_date, to_date):
         
         # Send request
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1'
         }
         response = requests.get(url, headers=headers, timeout=30)
         response.raise_for_status()
@@ -78,40 +83,109 @@ def scrape_lottery_data(from_date, to_date):
         # Parse HTML
         soup = BeautifulSoup(response.content, 'html.parser')
         
-        # Find the table with lottery results
-        table = soup.find('table')
-        if not table:
-            return [], "No table found on the page"
+        # Debug: Let's find all tables
+        tables = soup.find_all('table')
+        if not tables:
+            return [], f"No tables found on the page. Response length: {len(response.content)}"
         
         sequences = []
-        rows = table.find_all('tr')
         
-        # Skip header row
-        for row in rows[1:]:
-            cells = row.find_all('td')
-            if len(cells) >= 8:  # Date + 6 numbers + bonus
-                try:
-                    # Extract the 6 main numbers (columns 1-6)
-                    numbers = []
-                    for i in range(1, 7):  # Skip date column, get numbers 1-6
-                        cell_text = cells[i].get_text(strip=True)
-                        if cell_text.isdigit():
-                            numbers.append(int(cell_text))
-                    
-                    # Extract bonus number (last column, inside <b> tag)
-                    bonus_cell = cells[-1]  # Last column
-                    bonus_b_tag = bonus_cell.find('b')
-                    if bonus_b_tag:
-                        bonus_text = bonus_b_tag.get_text(strip=True)
-                        if bonus_text.isdigit():
-                            numbers.append(int(bonus_text))
-                    
-                    # Ensure we have exactly 7 numbers
-                    if len(numbers) == 7:
-                        sequences.append(numbers)
-                        
-                except (ValueError, IndexError) as e:
-                    continue  # Skip malformed rows
+        # Try to find the table with lottery data
+        for table in tables:
+            rows = table.find_all('tr')
+            if len(rows) < 2:  # Need at least header + 1 data row
+                continue
+                
+            # Check if this looks like the lottery table by examining headers
+            header_row = rows[0]
+            header_cells = header_row.find_all(['th', 'td'])
+            header_text = ' '.join([cell.get_text(strip=True) for cell in header_cells])
+            
+            # Look for lottery-specific headers
+            if any(keyword in header_text.lower() for keyword in ['draw', 'date', '#1', '#2', 'bonus']):
+                # This looks like our lottery table
+                for row in rows[1:]:  # Skip header
+                    cells = row.find_all('td')
+                    if len(cells) >= 7:  # Need at least date + 6 numbers + bonus
+                        try:
+                            numbers = []
+                            
+                            # Try different approaches to extract numbers
+                            # Method 1: Get all number cells (skip first cell which is date)
+                            for i in range(1, min(len(cells), 8)):  # Max 7 cells for numbers
+                                cell = cells[i]
+                                cell_text = cell.get_text(strip=True)
+                                
+                                # Try to extract number from cell
+                                if cell_text.isdigit():
+                                    numbers.append(int(cell_text))
+                                else:
+                                    # Look for numbers in nested elements
+                                    number_elements = cell.find_all(text=True)
+                                    for element in number_elements:
+                                        element_text = element.strip()
+                                        if element_text.isdigit():
+                                            numbers.append(int(element_text))
+                                            break
+                            
+                            # Handle bonus ball (last column) - might be in styled element
+                            if len(cells) >= 8:
+                                bonus_cell = cells[7]  # 8th column (index 7)
+                            else:
+                                bonus_cell = cells[-1]  # Last column
+                            
+                            # Multiple ways to extract bonus number
+                            bonus_found = False
+                            
+                            # Method 1: Direct text
+                            bonus_text = bonus_cell.get_text(strip=True)
+                            if bonus_text.isdigit():
+                                if len(numbers) == 6:  # Only add if we have exactly 6 main numbers
+                                    numbers.append(int(bonus_text))
+                                    bonus_found = True
+                            
+                            # Method 2: Look in any nested elements
+                            if not bonus_found:
+                                for tag in bonus_cell.find_all():
+                                    tag_text = tag.get_text(strip=True)
+                                    if tag_text.isdigit():
+                                        if len(numbers) == 6:
+                                            numbers.append(int(tag_text))
+                                            bonus_found = True
+                                        break
+                            
+                            # Method 3: Look for any digits in the cell
+                            if not bonus_found:
+                                bonus_numbers = re.findall(r'\d+', bonus_cell.get_text())
+                                if bonus_numbers and len(numbers) == 6:
+                                    numbers.append(int(bonus_numbers[0]))
+                                    bonus_found = True
+                            
+                            # Ensure we have exactly 7 numbers
+                            if len(numbers) == 7:
+                                sequences.append(numbers)
+                                
+                        except (ValueError, IndexError) as e:
+                            continue  # Skip malformed rows
+                
+                # If we found sequences in this table, we're done
+                if sequences:
+                    break
+        
+        if not sequences:
+            # Debug information
+            debug_info = f"Found {len(tables)} tables. "
+            if tables:
+                first_table = tables[0]
+                first_rows = first_table.find_all('tr')[:3]  # First 3 rows
+                debug_info += f"First table has {len(first_rows)} rows. "
+                if first_rows:
+                    sample_row = first_rows[0] if len(first_rows) > 0 else None
+                    if sample_row:
+                        sample_cells = sample_row.find_all(['td', 'th'])
+                        debug_info += f"Sample row has {len(sample_cells)} cells: {[cell.get_text(strip=True)[:20] for cell in sample_cells[:5]]}"
+            
+            return [], f"No lottery data found in tables. {debug_info}"
         
         return sequences, None
         
