@@ -733,51 +733,178 @@ def model_training_page():
         C = 1.0
 
     if st.button("🚀 Train Model", type="primary"):
-        with st.spinner("Training model..."):
-            try:
-                # Prepare training parameters
-                params = {}
-                if model_type == "Neural Network":
-                    params = {
-                        "hidden_layer_sizes": hidden_layers,
-                        "max_iter": max_iterations,
-                        "learning_rate_init": learning_rate,
-                        "solver": solver,
-                        "activation": activation,
-                        "alpha": alpha,
-                        "n_iter_no_change": early_stopping_patience
-                    }
-                elif model_type == "Random Forest":
-                    params = {"n_estimators": n_estimators, "max_depth": max_depth}
-                else:  # SVR
-                    params = {"kernel": kernel, "C": C}
+        # Create containers for progress and results
+        progress_container = st.container()
+        results_container = st.container()
+        
+        with progress_container:
+            progress_bar = st.progress(0)
+            status_text = st.empty()
+            
+        # Progress callback function
+        def update_progress(message, percent):
+            progress_bar.progress(percent)
+            status_text.text(f"🔄 {message}")
+        
+        try:
+            # Prepare training parameters
+            params = {}
+            if model_type == "Neural Network":
+                params = {
+                    "hidden_layer_sizes": hidden_layers,
+                    "max_iter": max_iterations,
+                    "learning_rate_init": learning_rate,
+                    "solver": solver,
+                    "activation": activation,
+                    "alpha": alpha,
+                    "n_iter_no_change": early_stopping_patience
+                }
+            elif model_type == "Random Forest":
+                params = {"n_estimators": n_estimators, "max_depth": max_depth}
+            else:  # SVR
+                params = {"kernel": kernel, "C": C}
+            
+            # Train the model with progress tracking
+            results = st.session_state.model.train(
+                st.session_state.training_data,
+                model_type=model_type,
+                test_size=test_size/100,
+                progress_callback=update_progress,
+                **params
+            )
+            
+            # Complete progress
+            progress_bar.progress(100)
+            status_text.text("✅ Training completed!")
+            st.session_state.model_trained = True
+            
+            # Clear progress after a moment and show results
+            import time
+            time.sleep(1)
+            progress_container.empty()
+            
+            with results_container:
+                st.success("🎉 Model training completed successfully!")
                 
-                # Train the model
-                results = st.session_state.model.train(
-                    st.session_state.training_data,
-                    model_type=model_type,
-                    test_size=test_size/100,
-                    **params
-                )
+                # Training Overview
+                st.subheader("📊 Training Overview")
+                col1, col2, col3, col4 = st.columns(4)
                 
-                st.session_state.model_trained = True
+                with col1:
+                    st.metric("Training Time", f"{results['training_time']:.2f}s")
+                with col2:
+                    st.metric("Total Samples", f"{results['data_split']['total_samples']:,}")
+                with col3:
+                    st.metric("Training Samples", f"{results['data_split']['training_samples']:,}")
+                with col4:
+                    st.metric("Test Samples", f"{results['data_split']['test_samples']:,}")
                 
-                # Display results
-                st.success("✅ Model training completed!")
-                
+                # Performance Metrics
+                st.subheader("🎯 Model Performance")
                 col1, col2, col3 = st.columns(3)
                 with col1:
-                    st.metric("Training Score", f"{results['train_score']:.4f}")
+                    st.metric(
+                        "Training Score", 
+                        f"{results['train_score']:.4f}",
+                        help="How well the model fits the training data (0-1, higher is better)"
+                    )
                 with col2:
-                    st.metric("Test Score", f"{results['test_score']:.4f}")
+                    st.metric(
+                        "Test Score", 
+                        f"{results['test_score']:.4f}",
+                        help="How well the model generalizes to new data (0-1, higher is better)"
+                    )
                 with col3:
-                    st.metric("Mean Absolute Error", f"{results['mae']:.4f}")
+                    st.metric(
+                        "Mean Absolute Error", 
+                        f"{results['mae']:.4f}",
+                        help="Average prediction error (lower is better)"
+                    )
+                
+                # Model Configuration Details
+                st.subheader("⚙️ Model Configuration")
+                with st.expander("📋 Configuration Details", expanded=False):
+                    col1, col2 = st.columns(2)
+                    
+                    with col1:
+                        st.write("**Model Type:**", model_type)
+                        st.write("**Test Set Size:**", f"{results['data_split']['test_percentage']:.1f}%")
+                        
+                        if model_type == "Neural Network":
+                            st.write("**Architecture:**", str(hidden_layers))
+                            st.write("**Max Iterations:**", max_iterations)
+                            st.write("**Learning Rate:**", learning_rate)
+                            
+                    with col2:
+                        if model_type == "Neural Network":
+                            st.write("**Optimizer:**", solver)
+                            st.write("**Activation:**", activation)
+                            st.write("**Regularization:**", alpha)
+                            st.write("**Early Stopping Patience:**", early_stopping_patience)
+                        elif model_type == "Random Forest":
+                            st.write("**Number of Trees:**", n_estimators)
+                            st.write("**Max Depth:**", max_depth)
+                        else:  # SVR
+                            st.write("**Kernel:**", kernel)
+                            st.write("**Regularization (C):**", C)
+                
+                # Pattern Analysis
+                if 'sequence_analysis' in results:
+                    analysis = results['sequence_analysis']
+                    st.subheader("🔍 What the Model Learned")
+                    
+                    # Data Overview
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.metric("Unique Numbers Found", analysis['unique_numbers'])
+                    with col2:
+                        st.metric("Number Range", f"{analysis['number_range']['min']}-{analysis['number_range']['max']}")
+                    with col3:
+                        st.metric("Average Number", f"{analysis['number_range']['mean']:.1f}")
+                    
+                    # Pattern Insights
+                    with st.expander("🧠 Pattern Analysis", expanded=True):
+                        patterns = analysis['patterns']
+                        
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            st.subheader("📈 Discovered Patterns")
+                            st.write(f"**Consecutive Number Pairs:** {patterns['consecutive_pairs']['count']} pairs ({patterns['consecutive_pairs']['percentage']:.1f}%)")
+                            st.write(f"**Even Numbers:** {patterns['even_odd_distribution']['even_percentage']:.1f}%")
+                            st.write(f"**Odd Numbers:** {patterns['even_odd_distribution']['odd_percentage']:.1f}%")
+                            
+                        with col2:
+                            st.subheader("📏 Number Spacing")
+                            gaps = patterns['number_gaps']
+                            st.write(f"**Average Gap:** {gaps['average_gap']:.1f}")
+                            st.write(f"**Largest Gap:** {gaps['max_gap']}")
+                            st.write(f"**Smallest Gap:** {gaps['min_gap']}")
+                    
+                    # Position Analysis
+                    with st.expander("📍 Position-wise Learning", expanded=False):
+                        st.write("**What the model learned about each position:**")
+                        
+                        pos_data = []
+                        for pos_key, pos_stats in analysis['position_stats'].items():
+                            pos_num = pos_key.split('_')[1]
+                            pos_data.append({
+                                'Position': f'Position {pos_num}',
+                                'Average': f"{pos_stats['mean']:.1f}",
+                                'Range': f"{pos_stats['min']}-{pos_stats['max']}",
+                                'Most Common': pos_stats['most_common'],
+                                'Variability': f"{pos_stats['std']:.1f}"
+                            })
+                        
+                        pos_df = pd.DataFrame(pos_data)
+                        st.dataframe(pos_df, use_container_width=True)
                 
                 # Feature importance (if available)
                 if 'feature_importance' in results:
-                    st.subheader("📊 Feature Importance")
+                    st.subheader("📊 Position Importance")
+                    st.write("Shows which number positions the model considers most important for making predictions:")
+                    
                     importance_df = pd.DataFrame({
-                        'Position': [f'Pos {i+1}' for i in range(7)],
+                        'Position': [f'Position {i+1}' for i in range(7)],
                         'Importance': results['feature_importance']
                     })
                     
@@ -785,12 +912,54 @@ def model_training_page():
                         importance_df, 
                         x='Position', 
                         y='Importance',
-                        title="Feature Importance by Position"
+                        title="How Important Each Position Is for Predictions",
+                        color='Importance',
+                        color_continuous_scale='viridis'
                     )
+                    fig.update_layout(showlegend=False)
                     st.plotly_chart(fig, use_container_width=True)
                 
-            except Exception as e:
-                st.error(f"❌ Error training model: {str(e)}")
+                # Learning Summary
+                st.subheader("🎓 Learning Summary")
+                learning_insights = []
+                
+                if 'sequence_analysis' in results:
+                    analysis = results['sequence_analysis']
+                    
+                    # Generate insights based on patterns
+                    if analysis['patterns']['consecutive_pairs']['percentage'] > 20:
+                        learning_insights.append("🔗 Found significant consecutive number patterns - model will look for number sequences")
+                    
+                    if analysis['patterns']['even_odd_distribution']['even_percentage'] > 60:
+                        learning_insights.append("📊 Detected preference for even numbers in the data")
+                    elif analysis['patterns']['even_odd_distribution']['odd_percentage'] > 60:
+                        learning_insights.append("📊 Detected preference for odd numbers in the data")
+                    else:
+                        learning_insights.append("⚖️ Found balanced even/odd distribution")
+                    
+                    if analysis['patterns']['number_gaps']['average_gap'] > 10:
+                        learning_insights.append("📏 Learned that numbers tend to be spread far apart")
+                    elif analysis['patterns']['number_gaps']['average_gap'] < 5:
+                        learning_insights.append("📏 Learned that numbers tend to be close together")
+                    
+                    # Performance insights
+                    if results['test_score'] > 0.8:
+                        learning_insights.append("🎯 Excellent learning performance - model found strong patterns")
+                    elif results['test_score'] > 0.6:
+                        learning_insights.append("✅ Good learning performance - model identified useful patterns")
+                    elif results['test_score'] > 0.4:
+                        learning_insights.append("📚 Moderate learning - may need more data or parameter tuning")
+                    else:
+                        learning_insights.append("🔄 Limited pattern recognition - consider different parameters or more data")
+                
+                for insight in learning_insights:
+                    st.write(f"• {insight}")
+                
+                st.info("💡 **Next Steps:** Use the Predictions page to generate numbers based on these learned patterns, or check the Results Checker to validate predictions against actual outcomes.")
+                
+        except Exception as e:
+            progress_container.empty()
+            st.error(f"❌ Error training model: {str(e)}")
 
 def predictions_page():
     st.header("🔮 Generate Predictions")

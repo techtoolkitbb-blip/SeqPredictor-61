@@ -67,14 +67,115 @@ class SequencePredictor:
         
         return np.array(X), np.array(y)
     
-    def train(self, sequences, model_type="Neural Network", test_size=0.2, **kwargs):
+    def _analyze_sequences(self, sequences):
         """
-        Train the sequence prediction model.
+        Analyze sequence patterns and statistics.
         """
+        if not sequences:
+            return {}
+        
+        data = np.array(sequences)
+        
+        # Basic statistics
+        analysis = {
+            'total_sequences': len(sequences),
+            'number_range': {
+                'min': int(np.min(data)),
+                'max': int(np.max(data)),
+                'mean': float(np.mean(data)),
+                'std': float(np.std(data))
+            },
+            'position_stats': {},
+            'patterns': {},
+            'unique_numbers': len(np.unique(data))
+        }
+        
+        # Position-wise analysis
+        for pos in range(7):
+            pos_data = data[:, pos]
+            analysis['position_stats'][f'position_{pos+1}'] = {
+                'mean': float(np.mean(pos_data)),
+                'std': float(np.std(pos_data)),
+                'min': int(np.min(pos_data)),
+                'max': int(np.max(pos_data)),
+                'most_common': int(np.bincount(pos_data.astype(int)).argmax())
+            }
+        
+        # Pattern analysis
+        analysis['patterns']['consecutive_pairs'] = self._count_consecutive_pairs(data)
+        analysis['patterns']['even_odd_distribution'] = self._analyze_even_odd(data)
+        analysis['patterns']['number_gaps'] = self._analyze_gaps(data)
+        
+        return analysis
+    
+    def _count_consecutive_pairs(self, data):
+        """Count consecutive number pairs in sequences."""
+        consecutive_count = 0
+        total_pairs = 0
+        
+        for seq in data:
+            for i in range(len(seq) - 1):
+                if abs(seq[i] - seq[i+1]) == 1:
+                    consecutive_count += 1
+                total_pairs += 1
+        
+        return {
+            'count': consecutive_count,
+            'percentage': (consecutive_count / total_pairs * 100) if total_pairs > 0 else 0
+        }
+    
+    def _analyze_even_odd(self, data):
+        """Analyze even/odd number distribution."""
+        even_count = np.sum(data % 2 == 0)
+        odd_count = np.sum(data % 2 == 1)
+        total = even_count + odd_count
+        
+        return {
+            'even_count': int(even_count),
+            'odd_count': int(odd_count),
+            'even_percentage': (even_count / total * 100) if total > 0 else 0,
+            'odd_percentage': (odd_count / total * 100) if total > 0 else 0
+        }
+    
+    def _analyze_gaps(self, data):
+        """Analyze gaps between consecutive numbers in each sequence."""
+        gaps = []
+        for seq in data:
+            sorted_seq = np.sort(seq)
+            seq_gaps = np.diff(sorted_seq)
+            gaps.extend(seq_gaps)
+        
+        if gaps:
+            return {
+                'average_gap': float(np.mean(gaps)),
+                'max_gap': int(np.max(gaps)),
+                'min_gap': int(np.min(gaps))
+            }
+        return {'average_gap': 0, 'max_gap': 0, 'min_gap': 0}
+    
+    def train(self, sequences, model_type="Neural Network", test_size=0.2, progress_callback=None, **kwargs):
+        """
+        Train the sequence prediction model with detailed tracking.
+        """
+        import time
+        start_time = time.time()
+        
         try:
+            if progress_callback:
+                progress_callback("Analyzing input sequences...", 10)
+                
+            # Analyze sequences for patterns
+            sequence_analysis = self._analyze_sequences(sequences)
+            
+            if progress_callback:
+                progress_callback("Preparing training data...", 20)
+                
             # Prepare data
             X, y = self.prepare_data(sequences)
             
+            if progress_callback:
+                progress_callback("Splitting and scaling data...", 30)
+                
             # Split data
             X_train, X_test, y_train, y_test = train_test_split(
                 X, y, test_size=test_size, random_state=42
@@ -84,6 +185,9 @@ class SequencePredictor:
             self.scaler = StandardScaler()
             X_train_scaled = self.scaler.fit_transform(X_train)
             X_test_scaled = self.scaler.transform(X_test)
+            
+            if progress_callback:
+                progress_callback(f"Initializing {model_type} model...", 40)
             
             # Initialize model based on type
             if model_type == "Neural Network":
@@ -121,8 +225,14 @@ class SequencePredictor:
             self.model = MultiOutputRegressor(base_model)
             self.model_type = model_type
             
+            if progress_callback:
+                progress_callback("Training model (this may take a while)...", 50)
+            
             # Train the model
             self.model.fit(X_train_scaled, y_train)
+            
+            if progress_callback:
+                progress_callback("Evaluating model performance...", 80)
             
             # Make predictions for evaluation
             y_train_pred = self.model.predict(X_train_scaled)
@@ -138,13 +248,31 @@ class SequencePredictor:
             # Save training statistics for better prediction generation
             self.save_training_stats(sequences)
             
-            # Prepare results
+            # Calculate training time
+            training_time = time.time() - start_time
+            
+            if progress_callback:
+                progress_callback("Finalizing results...", 95)
+            
+            # Prepare comprehensive results
             results = {
                 'train_score': train_score,
                 'test_score': test_score,
                 'mae': mae,
                 'n_samples': len(X),
-                'n_features': X.shape[1]
+                'n_features': X.shape[1],
+                'training_time': training_time,
+                'sequence_analysis': sequence_analysis,
+                'data_split': {
+                    'total_samples': len(X),
+                    'training_samples': len(X_train),
+                    'test_samples': len(X_test),
+                    'test_percentage': test_size * 100
+                },
+                'model_config': {
+                    'model_type': model_type,
+                    'parameters': kwargs
+                }
             }
             
             # Add feature importance for applicable models
