@@ -191,20 +191,32 @@ class SequencePredictor:
             
             # Initialize model based on type
             if model_type == "Neural Network":
-                # Enhanced parameters for increased intelligence
+                # Get user-specified parameters with proper defaults
+                hidden_layer_sizes = kwargs.get('hidden_layer_sizes', (300, 200, 100))
+                max_iter = kwargs.get('max_iter', 2000)
+                learning_rate_init = kwargs.get('learning_rate_init', 0.001)
+                alpha = kwargs.get('alpha', 0.0001)
+                solver = kwargs.get('solver', 'adam')
+                activation = kwargs.get('activation', 'relu')
+                n_iter_no_change = kwargs.get('n_iter_no_change', 20)
+                
+                # Debug: Log the actual parameters being used
+                if progress_callback:
+                    progress_callback(f"Using architecture: {hidden_layer_sizes}, max_iter: {max_iter}, lr: {learning_rate_init}", 42)
+                
                 base_model = MLPRegressor(
-                    hidden_layer_sizes=kwargs.get('hidden_layer_sizes', (300, 200, 100)),  # 3 layers with more neurons
-                    max_iter=kwargs.get('max_iter', 2000),  # Increased iterations
-                    learning_rate_init=kwargs.get('learning_rate_init', 0.001),  # Learning rate control
-                    alpha=kwargs.get('alpha', 0.0001),  # L2 regularization
+                    hidden_layer_sizes=hidden_layer_sizes,
+                    max_iter=max_iter,
+                    learning_rate_init=learning_rate_init,
+                    alpha=alpha,
                     beta_1=kwargs.get('beta_1', 0.9),  # Adam optimizer parameter
                     beta_2=kwargs.get('beta_2', 0.999),  # Adam optimizer parameter
-                    solver=kwargs.get('solver', 'adam'),  # Optimizer
-                    activation=kwargs.get('activation', 'relu'),  # Activation function
+                    solver=solver,
+                    activation=activation,
                     random_state=42,
                     early_stopping=True,
                     validation_fraction=0.15,  # Increased validation fraction
-                    n_iter_no_change=kwargs.get('n_iter_no_change', 20),  # Patience for early stopping
+                    n_iter_no_change=n_iter_no_change,
                     tol=kwargs.get('tol', 1e-4)  # Tolerance for optimization
                 )
             elif model_type == "Random Forest":
@@ -271,7 +283,8 @@ class SequencePredictor:
                 },
                 'model_config': {
                     'model_type': model_type,
-                    'parameters': kwargs
+                    'parameters_received': kwargs,
+                    'actual_model_params': self._get_model_params() if model_type == "Neural Network" else {}
                 }
             }
             
@@ -302,6 +315,15 @@ class SequencePredictor:
             
         except Exception as e:
             raise Exception(f"Training failed: {str(e)}")
+    
+    def _get_model_params(self):
+        """Get the actual parameters used by the trained model."""
+        if self.model and hasattr(self.model, 'estimators_'):
+            # For MultiOutputRegressor, get params from first estimator
+            first_estimator = self.model.estimators_[0]
+            if hasattr(first_estimator, 'get_params'):
+                return first_estimator.get_params()
+        return {}
     
     def predict(self, n_predictions=1):
         """

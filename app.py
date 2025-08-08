@@ -824,29 +824,81 @@ def model_training_page():
                 # Model Configuration Details
                 st.subheader("⚙️ Model Configuration")
                 with st.expander("📋 Configuration Details", expanded=False):
-                    col1, col2 = st.columns(2)
-                    
-                    with col1:
-                        st.write("**Model Type:**", model_type)
-                        st.write("**Test Set Size:**", f"{results['data_split']['test_percentage']:.1f}%")
+                    # Show parameters that were requested vs actually used
+                    if 'model_config' in results:
+                        model_config = results['model_config']
                         
-                        if model_type == "Neural Network":
-                            st.write("**Architecture:**", str(hidden_layers))
-                            st.write("**Max Iterations:**", max_iterations)
-                            st.write("**Learning Rate:**", learning_rate)
+                        st.subheader("🎯 Parameters You Requested")
+                        col1, col2 = st.columns(2)
+                        
+                        with col1:
+                            st.write("**Model Type:**", model_type)
+                            st.write("**Test Set Size:**", f"{results['data_split']['test_percentage']:.1f}%")
                             
-                    with col2:
-                        if model_type == "Neural Network":
-                            st.write("**Optimizer:**", solver)
-                            st.write("**Activation:**", activation)
-                            st.write("**Regularization:**", alpha)
-                            st.write("**Early Stopping Patience:**", early_stopping_patience)
-                        elif model_type == "Random Forest":
-                            st.write("**Number of Trees:**", n_estimators)
-                            st.write("**Max Depth:**", max_depth)
-                        else:  # SVR
-                            st.write("**Kernel:**", kernel)
-                            st.write("**Regularization (C):**", C)
+                            if model_type == "Neural Network":
+                                st.write("**Architecture:**", str(hidden_layers))
+                                st.write("**Max Iterations:**", max_iterations)
+                                st.write("**Learning Rate:**", learning_rate)
+                                
+                        with col2:
+                            if model_type == "Neural Network":
+                                st.write("**Optimizer:**", solver)
+                                st.write("**Activation:**", activation)
+                                st.write("**Regularization:**", alpha)
+                                st.write("**Early Stopping Patience:**", early_stopping_patience)
+                            elif model_type == "Random Forest":
+                                st.write("**Number of Trees:**", n_estimators)
+                                st.write("**Max Depth:**", max_depth)
+                            else:  # SVR
+                                st.write("**Kernel:**", kernel)
+                                st.write("**Regularization (C):**", C)
+                        
+                        # Show actual parameters if available
+                        if 'actual_model_params' in model_config and model_config['actual_model_params']:
+                            st.markdown("---")
+                            st.subheader("✅ Actual Parameters Applied by Model")
+                            actual_params = model_config['actual_model_params']
+                            
+                            # Key parameters to show
+                            key_params = ['hidden_layer_sizes', 'max_iter', 'learning_rate_init', 
+                                        'alpha', 'solver', 'activation', 'n_iter_no_change']
+                            
+                            param_col1, param_col2 = st.columns(2)
+                            for i, param in enumerate(key_params):
+                                if param in actual_params:
+                                    with param_col1 if i % 2 == 0 else param_col2:
+                                        st.write(f"**{param}:**", actual_params[param])
+                            
+                            # Show parameters received for debugging
+                            if 'parameters_received' in model_config:
+                                with st.expander("🔧 Debug: Parameters Received", expanded=False):
+                                    st.json(model_config['parameters_received'])
+                    
+                    else:
+                        # Fallback to old display
+                        col1, col2 = st.columns(2)
+                        
+                        with col1:
+                            st.write("**Model Type:**", model_type)
+                            st.write("**Test Set Size:**", f"{results['data_split']['test_percentage']:.1f}%")
+                            
+                            if model_type == "Neural Network":
+                                st.write("**Architecture:**", str(hidden_layers))
+                                st.write("**Max Iterations:**", max_iterations)
+                                st.write("**Learning Rate:**", learning_rate)
+                                
+                        with col2:
+                            if model_type == "Neural Network":
+                                st.write("**Optimizer:**", solver)
+                                st.write("**Activation:**", activation)
+                                st.write("**Regularization:**", alpha)
+                                st.write("**Early Stopping Patience:**", early_stopping_patience)
+                            elif model_type == "Random Forest":
+                                st.write("**Number of Trees:**", n_estimators)
+                                st.write("**Max Depth:**", max_depth)
+                            else:  # SVR
+                                st.write("**Kernel:**", kernel)
+                                st.write("**Regularization (C):**", C)
                 
                 # Pattern Analysis
                 if 'sequence_analysis' in results:
