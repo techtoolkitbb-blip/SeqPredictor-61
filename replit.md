@@ -20,16 +20,13 @@
 # Changelog
 
 ## 2025-08-08 Latest Updates
-- **Web Scraper Integration**: Added automatic lottery data scraping from South Africa Lotto website
-- **Customizable Date Range**: Users can specify from/to dates for historical data collection  
-- **Intelligent Data Parsing**: Extracts 6 main numbers + 1 bonus number from HTML table structure
-- **Targeted Table Parsing**: Correctly identifies and parses the lottery results table (3rd table)
-- **HTML Structure Handling**: Properly extracts numbers from <b> tags and bonus from button elements
-- **Auto-Training Integration**: Scraped data automatically added to ML training dataset
-- **Mobile Download Fix**: Implemented comprehensive mobile-friendly download system for all data exports
-- **Enhanced User Experience**: Added multiple download options: mobile-optimized links, desktop downloads, and copy-to-clipboard functionality
-- **Cross-Platform Compatibility**: All tables and data exports now work seamlessly on mobile devices through Replit app
-- **Download Instructions**: Added detailed mobile download instructions and troubleshooting guides
+- **Predictions Page Enhancement**: Completely reorganized UI with summary statistics and controls at top, detailed predictions at bottom
+- **Fixed Retraining Compatibility**: Resolved critical model retraining issues that prevented predictions after validation data integration
+- **Enhanced Individual Predictions Display**: Added expandable details, copy functionality, and comprehensive probability breakdowns
+- **Updated Results Checker**: Modified to handle new summary table format with Pos_1, Pos_2... Pos_7 columns and Avg_Confidence
+- **Improved Download Functionality**: Better data formatting and mobile-friendly export options for all prediction tables
+- **Summary Statistics Enhancement**: Added most occurring numbers, highest probability numbers, and average confidence calculations
+- **Cross-Format Compatibility**: Results checker now handles multiple CSV formats automatically (new, legacy, and alternative formats)
 
 ## 2025-08-07 Recent Updates
 - **Documentation Structure**: Added mandatory documentation maintenance instructions and changelog section

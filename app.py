@@ -1533,8 +1533,27 @@ def analyze_predictions(predictions_df, actual_results):
         prediction_numbers = []
         probabilities = []
         
-        # Format 1: New format with Num_1, Prob_1, Num_2, Prob_2, etc.
-        if 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
+        # Format 1: New summary table format (Pos_1, Pos_2, ... Pos_7)
+        if 'Pos_1' in row or any(col.startswith('Pos_') for col in predictions_df.columns):
+            for i in range(1, 8):
+                num_col = f'Pos_{i}'
+                if num_col in row and pd.notna(row[num_col]):
+                    try:
+                        prediction_numbers.append(int(row[num_col]))
+                        # Check for confidence in Avg_Confidence column
+                        if 'Avg_Confidence' in row and pd.notna(row['Avg_Confidence']):
+                            conf_str = str(row['Avg_Confidence']).replace('%', '')
+                            try:
+                                probabilities.append(float(conf_str))
+                            except:
+                                probabilities.append(0.0)
+                        else:
+                            probabilities.append(0.0)
+                    except (ValueError, TypeError):
+                        continue
+        
+        # Format 2: Alternative format with Num_1, Prob_1, Num_2, Prob_2, etc.
+        elif 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
             for i in range(1, 8):
                 num_col = f'Num_{i}'
                 prob_col = f'Prob_{i}'
@@ -1617,8 +1636,23 @@ def create_results_table(predictions_df, actual_results):
         prediction_numbers = []
         prediction_probabilities = []
         
-        # Format 1: New format with Num_1, Prob_1, Num_2, Prob_2, etc.
-        if 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
+        # Format 1: New summary table format (Pos_1, Pos_2, ... Pos_7)
+        if 'Pos_1' in row or any(col.startswith('Pos_') for col in predictions_df.columns):
+            for i in range(1, 8):
+                num_col = f'Pos_{i}'
+                if num_col in row and pd.notna(row[num_col]):
+                    try:
+                        prediction_numbers.append(int(row[num_col]))
+                        # Use confidence from Avg_Confidence column
+                        if 'Avg_Confidence' in row and pd.notna(row['Avg_Confidence']):
+                            prediction_probabilities.append(str(row['Avg_Confidence']))
+                        else:
+                            prediction_probabilities.append('N/A')
+                    except (ValueError, TypeError):
+                        continue
+        
+        # Format 2: Alternative format with Num_1, Prob_1, Num_2, Prob_2, etc.
+        elif 'Num_1' in row or any(col.startswith('Num_') for col in predictions_df.columns):
             for i in range(1, 8):
                 num_col = f'Num_{i}'
                 prob_col = f'Prob_{i}'
@@ -1757,36 +1791,56 @@ def extract_prediction_from_row(row):
     """
     prediction = []
     
-    # Try different column naming patterns, but only add one value per position
-    for i in range(1, 8):  # Look for 7 numbers
-        value_found = False
-        
-        # Try Num1, Num2, etc. first
-        col_name = f'Num{i}'
-        if not value_found and col_name in row and pd.notna(row[col_name]):
-            try:
-                prediction.append(int(row[col_name]))
-                value_found = True
-            except (ValueError, TypeError):
-                pass
-        
-        # Try Num_1, Num_2, etc. if first pattern didn't work
-        if not value_found:
+    # Format 1: New summary table format (Pos_1, Pos_2, ... Pos_7)
+    if 'Pos_1' in row:
+        for i in range(1, 8):  # Pos_1 through Pos_7
+            col_name = f'Pos_{i}'
+            if col_name in row and pd.notna(row[col_name]):
+                try:
+                    prediction.append(int(row[col_name]))
+                except (ValueError, TypeError):
+                    pass
+    
+    # Format 2: Alternative format (Num_1, Num_2, ... Num_7)  
+    elif any(f'Num_{i}' in row for i in range(1, 8)):
+        for i in range(1, 8):  # Look for 7 numbers
             col_name = f'Num_{i}'
             if col_name in row and pd.notna(row[col_name]):
                 try:
                     prediction.append(int(row[col_name]))
-                    value_found = True
                 except (ValueError, TypeError):
                     pass
-        
-        # Try column positions (0-based index) as last resort
-        if not value_found and i-1 < len(row) and pd.notna(row.iloc[i-1]):
-            try:
-                prediction.append(int(row.iloc[i-1]))
-                value_found = True
-            except (ValueError, TypeError):
-                pass
+    
+    # Format 3: Simple numbered format (Num1, Num2, etc.)
+    elif any(f'Num{i}' in row for i in range(1, 8)):
+        for i in range(1, 8):  # Look for 7 numbers
+            col_name = f'Num{i}'
+            if col_name in row and pd.notna(row[col_name]):
+                try:
+                    prediction.append(int(row[col_name]))
+                except (ValueError, TypeError):
+                    pass
+    
+    # Format 4: Position-based format (Position 1, Position 2, etc.)
+    elif any(f'Position {i}' in row for i in range(1, 8)):
+        for i in range(1, 8):
+            col_name = f'Position {i}'
+            if col_name in row and pd.notna(row[col_name]):
+                try:
+                    prediction.append(int(row[col_name]))
+                except (ValueError, TypeError):
+                    pass
+    
+    # Format 5: Try column positions (0-based index) as last resort
+    else:
+        # Skip first column (usually ID) and extract next 7 numbers
+        start_idx = 1 if len(row) > 7 else 0
+        for i in range(start_idx, min(start_idx + 7, len(row))):
+            if pd.notna(row.iloc[i]):
+                try:
+                    prediction.append(int(row.iloc[i]))
+                except (ValueError, TypeError):
+                    pass
     
     # Return exactly 7 numbers or None
     return prediction[:7] if len(prediction) >= 7 else None
