@@ -577,7 +577,7 @@ def model_training_page():
         test_size = st.slider(
             "Test Set Size (%)",
             min_value=10,
-            max_value=50,
+            max_value=80,
             value=20,
             help="Percentage of data to use for testing"
         )
@@ -659,7 +659,7 @@ def model_training_page():
                 else:
                     st.write("🛡️ **Strong:** Heavy restriction, simpler patterns only")
                 
-                early_stopping_patience = st.slider("Early Stopping Patience", 10, 50, 20,
+                early_stopping_patience = st.slider("Early Stopping Patience", 10, 500, 20,
                     help="How many iterations to wait without improvement before stopping.")
                 st.write("💡 **Effect:** Lower values stop training sooner, higher values allow more time to find better patterns.")
                 
