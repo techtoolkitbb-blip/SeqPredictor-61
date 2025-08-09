@@ -20,14 +20,49 @@ class MLPredictor {
             batchSize: 32
         };
         
+        console.log('MLPredictor constructor called');
+        
         // Initialize TensorFlow.js
         this.initializeTensorFlow();
         
         // Load saved data from localStorage
         this.loadFromStorage();
         
+        // Add sample data if no data exists
+        if (this.trainingData.length === 0) {
+            this.addSampleData();
+        }
+        
         // Update UI
         this.updateUI();
+    }
+    
+    addSampleData() {
+        const sampleSequences = [
+            [1, 12, 23, 34, 45, 46, 52],
+            [3, 8, 15, 22, 29, 36, 48],
+            [5, 14, 19, 25, 32, 41, 47],
+            [2, 11, 18, 27, 35, 43, 49],
+            [7, 16, 24, 31, 38, 42, 50],
+            [4, 13, 20, 28, 33, 39, 51],
+            [6, 17, 21, 26, 37, 44, 52],
+            [9, 10, 19, 30, 34, 40, 45],
+            [1, 15, 22, 29, 36, 41, 48],
+            [8, 12, 25, 32, 35, 43, 47],
+            [3, 14, 18, 27, 31, 38, 50],
+            [5, 11, 24, 28, 33, 44, 49]
+        ];
+        
+        sampleSequences.forEach((seq, index) => {
+            this.trainingData.push({
+                id: Date.now() + index,
+                sequence: seq,
+                timestamp: new Date(Date.now() - (index * 86400000)).toISOString()
+            });
+        });
+        
+        console.log('Added sample training data:', this.trainingData.length, 'sequences');
+        this.saveToStorage();
     }
 
     async initializeTensorFlow() {
@@ -521,6 +556,29 @@ class MLPredictor {
             statusEl.innerHTML = '<span class="badge bg-secondary">Not Trained</span>';
         }
         
+        // Enable/disable train button based on data availability
+        const trainBtn = document.getElementById('train-btn');
+        const insufficientDataWarning = document.querySelector('.alert-warning');
+        if (trainBtn) {
+            if (this.trainingData.length >= 10) {
+                trainBtn.disabled = false;
+                if (insufficientDataWarning) {
+                    insufficientDataWarning.style.display = 'none';
+                }
+            } else {
+                trainBtn.disabled = true;
+                if (insufficientDataWarning) {
+                    insufficientDataWarning.style.display = 'block';
+                }
+            }
+        }
+        
+        // Enable/disable predict button
+        const predictBtn = document.getElementById('predict-btn');
+        if (predictBtn) {
+            predictBtn.disabled = !this.model || this.isTraining;
+        }
+        
         // Update training sequences display
         this.updateSequencesDisplay();
         
@@ -783,6 +841,14 @@ async function uploadCSV() {
 }
 
 async function trainModel() {
+    console.log('Train model function called');
+    console.log('Training data length:', mlPredictor.trainingData.length);
+    
+    if (!mlPredictor) {
+        console.error('MLPredictor not initialized');
+        return;
+    }
+    
     if (mlPredictor.trainingData.length < 10) {
         mlPredictor.showMessage('Need at least 10 training sequences to train the model', 'warning');
         return;
@@ -791,6 +857,7 @@ async function trainModel() {
     try {
         // Update training parameters from UI
         mlPredictor.updateTrainingParams();
+        console.log('Training parameters updated:', mlPredictor.trainingParams);
         
         document.getElementById('train-btn').disabled = true;
         document.getElementById('train-btn').innerHTML = '<span class="loading-spinner"></span> Training...';
@@ -799,6 +866,7 @@ async function trainModel() {
         mlPredictor.showMessage(`Training completed! Final loss: ${result.loss.toFixed(4)}`, 'success');
         
     } catch (error) {
+        console.error('Training error:', error);
         mlPredictor.showMessage(`Training failed: ${error.message}`, 'danger');
     } finally {
         document.getElementById('train-btn').disabled = false;

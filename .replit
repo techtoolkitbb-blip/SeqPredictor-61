@@ -46,9 +46,6 @@ task = "shell.exec"
 args = "cd static && python -m http.server 5000"
 waitForPort = 5000
 
-[workflows.workflow.metadata]
-outputType = "webview"
-
 [[workflows.workflow]]
 name = "Enhanced Web App"
 author = "agent"
@@ -57,9 +54,6 @@ author = "agent"
 task = "shell.exec"
 args = "cd static && python -m http.server 5000"
 waitForPort = 5000
-
-[workflows.workflow.metadata]
-outputType = "webview"
 
 [[ports]]
 localPort = 5000
