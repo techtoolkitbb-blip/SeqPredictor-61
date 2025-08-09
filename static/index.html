@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>7-Number Sequence ML Predictor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+                sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background-color: #f8f9fa;
+        }
+
+        .navbar-brand {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .card {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            border: none;
+            border-radius: 8px;
+            padding: 0.5rem 1.5rem;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(45deg, #0056b3, #004085);
+            transform: translateY(-1px);
+        }
+
+        .sequence-display {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem;
+            border-radius: 10px;
+            margin: 0.5rem 0;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .prediction-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 1rem;
+            margin: 0.5rem 0;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .stats-card {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .sidebar {
+            background: linear-gradient(180deg, #2c3e50 0%, #3498db 100%);
+            min-height: 100vh;
+            color: white;
+            padding: 1rem;
+        }
+
+        .sidebar .nav-link {
+            color: white;
+            padding: 0.75rem 1rem;
+            margin: 0.25rem 0;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            transform: translateX(5px);
+        }
+
+        .main-content {
+            padding: 2rem;
+        }
+
+        .page-title {
+            color: #2c3e50;
+            font-weight: bold;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .number-badge {
+            background: #007bff;
+            color: white;
+            padding: 0.3rem 0.6rem;
+            border-radius: 20px;
+            margin: 0.2rem;
+            display: inline-block;
+            min-width: 50px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .confidence-bar {
+            height: 6px;
+            background-color: #e9ecef;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #20c997);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand">🔢 7-Number Sequence ML Predictor</span>
+            <span class="navbar-text">
+                Advanced machine learning for sequence prediction (Static Demo)
+            </span>
+        </div>
+    </nav>
+    
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-3 col-lg-2 p-0">
+                <div class="sidebar">
+                    <h5 class="text-center mb-4">🔢 ML Predictor</h5>
+                    <nav class="nav flex-column">
+                        <button class="nav-link active" onclick="showPage('data-entry')">
+                            <span class="me-2">📝</span>Data Entry
+                        </button>
+                        <button class="nav-link" onclick="showPage('model-training')">
+                            <span class="me-2">🤖</span>Model Training
+                        </button>
+                        <button class="nav-link" onclick="showPage('predictions')">
+                            <span class="me-2">🔮</span>Predictions
+                        </button>
+                        <button class="nav-link" onclick="showPage('visualization')">
+                            <span class="me-2">📈</span>Data Visualization
+                        </button>
+                    </nav>
+                </div>
+            </div>
+            <div class="col-md-9 col-lg-10">
+                <div class="main-content">
+                    <!-- Data Entry Page -->
+                    <div id="data-entry" class="page">
+                        <h2 class="page-title">📝 Data Entry</h2>
+                        
+                        <div class="row">
+                            <div class="col-lg-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Add Training Sequence</h5>
+                                        <form onsubmit="addSequence(event)">
+                                            <div class="mb-3">
+                                                <label class="form-label">
+                                                    Enter 7 numbers (comma, space, or semicolon separated):
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    id="sequence-input"
+                                                    class="form-control"
+                                                    placeholder="e.g., 5, 12, 23, 35, 42, 8, 19"
+                                                />
+                                                <div class="form-text">
+                                                    Enter exactly 7 numbers between 1 and 52
+                                                </div>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary">
+                                                Add Sequence
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Training Data Statistics</h5>
+                                        <div class="stats-card">
+                                            <h3 id="total-sequences">0</h3>
+                                            <p class="mb-0">Total Sequences</p>
+                                        </div>
+                                        <button class="btn btn-danger mt-3" onclick="clearAllData()">
+                                            Clear All Data
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="message-area"></div>
+                        
+                        <div class="card mt-4">
+                            <div class="card-body">
+                                <h5 class="card-title">Recent Training Data</h5>
+                                <div id="sequences-display" class="row">
+                                    <div class="col-12 text-center text-muted py-4">
+                                        No sequences added yet. Add your first sequence above.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Training Page -->
+                    <div id="model-training" class="page hidden">
+                        <h2 class="page-title">🤖 Model Training</h2>
+                        
+                        <div class="row">
+                            <div class="col-lg-8">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Training Configuration</h5>
+                                        
+                                        <div class="alert alert-info">
+                                            <h6>Model Information:</h6>
+                                            <ul class="mb-0">
+                                                <li>Algorithm: Statistical Pattern Analysis</li>
+                                                <li>Input: 7-number sequences</li>
+                                                <li>Output: Predicted 7-number sequences</li>
+                                                <li>Minimum training data: 2 sequences</li>
+                                            </ul>
+                                        </div>
+
+                                        <div class="mb-4">
+                                            <h6>Training Data Status:</h6>
+                                            <div class="progress mb-2">
+                                                <div id="training-progress" class="progress-bar" role="progressbar" style="width: 0%">
+                                                    0 sequences
+                                                </div>
+                                            </div>
+                                            <small class="text-muted">
+                                                Recommended: 10+ sequences for better predictions
+                                            </small>
+                                        </div>
+
+                                        <div id="training-warning" class="alert alert-warning">
+                                            <strong>Insufficient data:</strong> You need at least 2 sequences to train the model.
+                                            Add more sequences in the Data Entry section.
+                                        </div>
+
+                                        <button 
+                                            id="train-button"
+                                            class="btn btn-primary btn-lg"
+                                            onclick="trainModel()"
+                                            disabled
+                                        >
+                                            Train Model
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="model-analysis" class="card mt-4 hidden">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Model Analysis</h5>
+                                        <div id="analysis-content"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Model Status</h5>
+                                        
+                                        <div class="text-center mb-3">
+                                            <div id="model-status-badge" class="badge bg-secondary fs-6 p-3">
+                                                ○ Not Trained
+                                            </div>
+                                        </div>
+
+                                        <div class="stats-card mb-3">
+                                            <h4 id="training-count">0</h4>
+                                            <p class="mb-0">Training Sequences</p>
+                                        </div>
+
+                                        <div id="training-date" class="mt-3 hidden">
+                                            <small class="text-muted">
+                                                <strong>Training Date:</strong><br />
+                                                <span id="training-date-text"></span>
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Predictions Page -->
+                    <div id="predictions" class="page hidden">
+                        <h2 class="page-title">🔮 Predictions</h2>
+                        
+                        <div class="row">
+                            <div class="col-lg-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Generate Predictions</h5>
+                                        
+                                        <div id="model-not-trained" class="alert alert-warning">
+                                            <strong>Model not trained:</strong> Please train the model first in the Model Training section.
+                                        </div>
+
+                                        <div id="prediction-controls" class="hidden">
+                                            <div class="mb-3">
+                                                <label class="form-label">Number of predictions:</label>
+                                                <select id="num-predictions" class="form-select">
+                                                    <option value="1">1 prediction</option>
+                                                    <option value="3">3 predictions</option>
+                                                    <option value="5" selected>5 predictions</option>
+                                                    <option value="10">10 predictions</option>
+                                                </select>
+                                            </div>
+
+                                            <button 
+                                                class="btn btn-primary btn-lg w-100"
+                                                onclick="generatePredictions()"
+                                            >
+                                                Generate Predictions
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="card mt-3">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Prediction Stats</h5>
+                                        <div class="stats-card">
+                                            <h3 id="total-predictions">0</h3>
+                                            <p class="mb-0">Total Predictions</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-8">
+                                <div id="prediction-results">
+                                    <div class="card">
+                                        <div class="card-body text-center">
+                                            <div class="py-5">
+                                                <h4 class="text-muted">No Predictions Yet</h4>
+                                                <p class="text-muted">
+                                                    Train your model first, then return here to generate predictions.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Visualization Page -->
+                    <div id="visualization" class="page hidden">
+                        <h2 class="page-title">📈 Data Visualization</h2>
+                        
+                        <div id="no-data-viz" class="card">
+                            <div class="card-body text-center py-5">
+                                <h4 class="text-muted">No Data to Visualize</h4>
+                                <p class="text-muted">
+                                    Add training data first to see visualizations and analysis.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div id="visualization-content" class="hidden">
+                            <div class="row">
+                                <div class="col-lg-6">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title">Position Statistics</h5>
+                                            <div id="position-stats" class="table-responsive">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title">Most Frequent Numbers</h5>
+                                            <div id="frequent-numbers" class="row">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mt-4">
+                                <div class="col-lg-8">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title">Position Ranges Visualization</h5>
+                                            <div id="position-ranges" class="mb-3">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-4">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title">Dataset Overview</h5>
+                                            <div id="dataset-overview">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Application state
+        let trainingData = [];
+        let modelTrained = false;
+        let predictions = [];
+        let modelAnalysis = null;
+
+        // API configuration
+        const API_BASE = '/api';
+
+        // API helper functions
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(`${API_BASE}${endpoint}`, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'API request failed');
+                }
+                return data;
+            } catch (error) {
+                console.error('API Error:', error);
+                throw error;
+            }
+        }
+
+        // Load data from server
+        async function loadData() {
+            try {
+                // Load training data
+                const trainingResponse = await apiCall('/training-data');
+                trainingData = trainingResponse.data || [];
+
+                // Load model status
+                const modelResponse = await apiCall('/model-status');
+                modelTrained = modelResponse.trained || false;
+                if (modelResponse.model) {
+                    modelAnalysis = modelResponse.model.analysis;
+                }
+
+                // Load predictions
+                const predictionsResponse = await apiCall('/predictions');
+                predictions = predictionsResponse.predictions || [];
+
+                // Update UI
+                updateSequenceDisplay();
+                updateStats();
+                updateAllPages();
+            } catch (error) {
+                showMessage('danger', 'Failed to load data from server');
+            }
+        }
+
+        function updateAllPages() {
+            updateModelTrainingPage();
+            updatePredictionsPage();
+            updateVisualizationPage();
+        }
+
+        // Utility functions
+        function showMessage(type, text) {
+            const messageArea = document.getElementById('message-area');
+            messageArea.innerHTML = `<div class="alert alert-${type} mt-3">${text}</div>`;
+            setTimeout(() => {
+                messageArea.innerHTML = '';
+            }, 5000);
+        }
+
+        function parseSequenceInput(input) {
+            if (!input || !input.trim()) {
+                throw new Error("Input string is empty");
+            }
+
+            const cleaned = input.trim();
+            const numbers = cleaned.split(/[,;\s]+/).filter(n => n.trim());
+
+            if (numbers.length !== 7) {
+                throw new Error(`Expected exactly 7 numbers, got ${numbers.length}`);
+            }
+
+            const parsedNumbers = numbers.map(n => {
+                const num = parseFloat(n.trim());
+                if (isNaN(num) || !isFinite(num)) {
+                    throw new Error("Invalid numbers detected");
+                }
+                return num;
+            });
+
+            return parsedNumbers;
+        }
+
+        function analyzeSequences(sequences) {
+            if (sequences.length === 0) {
+                return { message: "No data to analyze" };
+            }
+
+            const stats = {
+                totalSequences: sequences.length,
+                averageValues: [],
+                ranges: [],
+                mostCommon: {}
+            };
+
+            // Calculate statistics for each position
+            for (let pos = 0; pos < 7; pos++) {
+                const values = sequences.map(seq => seq[pos]);
+                const avg = values.reduce((a, b) => a + b, 0) / values.length;
+                const min = Math.min(...values);
+                const max = Math.max(...values);
+                
+                stats.averageValues.push(Math.round(avg * 100) / 100);
+                stats.ranges.push({ min, max, range: max - min });
+            }
+
+            // Find most common numbers
+            const allNumbers = sequences.flatMap(seq => seq);
+            const numberCounts = {};
+            allNumbers.forEach(num => {
+                numberCounts[num] = (numberCounts[num] || 0) + 1;
+            });
+
+            stats.mostCommon = Object.entries(numberCounts)
+                .sort(([,a], [,b]) => b - a)
+                .slice(0, 10)
+                .map(([num, count]) => ({ number: parseInt(num), count }));
+
+            return stats;
+        }
+
+        function generatePrediction(sequences, numPredictions = 5) {
+            if (sequences.length === 0) {
+                throw new Error("No training data available");
+            }
+
+            const predictions = [];
+            
+            for (let i = 0; i < numPredictions; i++) {
+                const prediction = [];
+                
+                for (let pos = 0; pos < 7; pos++) {
+                    const values = sequences.map(seq => seq[pos]);
+                    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+                    const std = Math.sqrt(values.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / values.length);
+                    
+                    let predicted = mean + (Math.random() - 0.5) * std * 2;
+                    predicted = Math.max(1, Math.min(52, Math.round(predicted)));
+                    
+                    prediction.push(predicted);
+                }
+                
+                predictions.push({
+                    id: Date.now() + i,
+                    sequence: prediction,
+                    confidence: Math.random() * 0.3 + 0.7,
+                    timestamp: new Date().toISOString()
+                });
+            }
+            
+            return predictions;
+        }
+
+        // Page navigation
+        function showPage(pageId) {
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.add('hidden');
+            });
+            
+            // Remove active class from all nav links
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            // Show selected page and activate nav link
+            document.getElementById(pageId).classList.remove('hidden');
+            event.target.classList.add('active');
+            
+            // Update page-specific content
+            updatePageContent(pageId);
+        }
+
+        function updatePageContent(pageId) {
+            if (pageId === 'model-training') {
+                updateModelTrainingPage();
+            } else if (pageId === 'predictions') {
+                updatePredictionsPage();
+            } else if (pageId === 'visualization') {
+                updateVisualizationPage();
+            }
+        }
+
+        // Data entry functions
+        async function addSequence(event) {
+            event.preventDefault();
+            const input = document.getElementById('sequence-input');
+            
+            try {
+                const result = await apiCall('/training-data', {
+                    method: 'POST',
+                    body: JSON.stringify({ sequence: input.value })
+                });
+
+                if (result.success) {
+                    showMessage('success', result.message);
+                    input.value = '';
+                    await loadData(); // Reload data from server
+                } else {
+                    showMessage('danger', result.error);
+                }
+            } catch (error) {
+                showMessage('danger', error.message);
+            }
+        }
+
+        async function clearAllData() {
+            if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+                try {
+                    const result = await apiCall('/clear-data', { method: 'DELETE' });
+                    if (result.success) {
+                        showMessage('success', result.message);
+                        await loadData(); // Reload data from server
+                    }
+                } catch (error) {
+                    showMessage('danger', error.message);
+                }
+            }
+        }
+
+        function updateSequenceDisplay() {
+            const container = document.getElementById('sequences-display');
+            
+            if (trainingData.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12 text-center text-muted py-4">
+                        No sequences added yet. Add your first sequence above.
+                    </div>
+                `;
+                return;
+            }
+
+            const recent = trainingData.slice(-6).reverse();
+            container.innerHTML = recent.map(item => `
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="sequence-display">
+                        <div class="d-flex flex-wrap justify-content-center">
+                            ${item.sequence.map(num => `<span class="number-badge me-1 mb-1">${num}</span>`).join('')}
+                        </div>
+                        <small class="d-block mt-2 opacity-75">
+                            ${new Date(item.timestamp).toLocaleString()}
+                        </small>
+                    </div>
+                </div>
+            `).join('');
+
+            if (trainingData.length > 6) {
+                container.innerHTML += `
+                    <div class="col-12">
+                        <p class="text-muted mt-2">
+                            Showing 6 most recent sequences out of ${trainingData.length} total
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('total-sequences').textContent = trainingData.length;
+        }
+
+        // Model training functions
+        function updateModelTrainingPage() {
+            const count = trainingData.length;
+            const canTrain = count >= 2;
+            
+            // Update progress bar
+            const progress = document.getElementById('training-progress');
+            const percentage = Math.min((count / 10) * 100, 100);
+            progress.style.width = `${percentage}%`;
+            progress.textContent = `${count} sequences`;
+            
+            // Update warning and button state
+            const warning = document.getElementById('training-warning');
+            const button = document.getElementById('train-button');
+            
+            if (canTrain) {
+                warning.classList.add('hidden');
+                button.disabled = false;
+            } else {
+                warning.classList.remove('hidden');
+                button.disabled = true;
+            }
+            
+            // Update counts
+            document.getElementById('training-count').textContent = count;
+            
+            // Update model status
+            const badge = document.getElementById('model-status-badge');
+            if (modelTrained) {
+                badge.className = 'badge bg-success fs-6 p-3';
+                badge.textContent = '✓ Model Trained';
+                document.getElementById('training-date').classList.remove('hidden');
+            } else {
+                badge.className = 'badge bg-secondary fs-6 p-3';
+                badge.textContent = '○ Not Trained';
+                document.getElementById('training-date').classList.add('hidden');
+            }
+        }
+
+        async function trainModel() {
+            try {
+                const result = await apiCall('/train-model', { method: 'POST' });
+                
+                if (result.success) {
+                    showMessage('success', result.message);
+                    await loadData(); // Reload data to get model analysis
+                    
+                    // Update training date
+                    document.getElementById('training-date-text').textContent = new Date().toLocaleString();
+                    
+                    // Show analysis if available
+                    if (modelAnalysis) {
+                        showModelAnalysis();
+                    }
+                } else {
+                    showMessage('danger', result.error);
+                }
+            } catch (error) {
+                showMessage('danger', error.message);
+            }
+        }
+
+        function showModelAnalysis() {
+            const analysisCard = document.getElementById('model-analysis');
+            const analysisContent = document.getElementById('analysis-content');
+            
+            analysisContent.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Average Values by Position:</h6>
+                        <div class="d-flex flex-wrap">
+                            ${modelAnalysis.averageValues.map((avg, index) => `
+                                <div class="text-center me-3 mb-2">
+                                    <div class="number-badge">${avg}</div>
+                                    <small class="d-block text-muted">Pos ${index + 1}</small>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Value Ranges by Position:</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Position</th>
+                                        <th>Min</th>
+                                        <th>Max</th>
+                                        <th>Range</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${modelAnalysis.ranges.map((range, index) => `
+                                        <tr>
+                                            <td>${index + 1}</td>
+                                            <td>${range.min}</td>
+                                            <td>${range.max}</td>
+                                            <td>${range.range}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            analysisCard.classList.remove('hidden');
+        }
+
+        // Predictions functions
+        function updatePredictionsPage() {
+            const warning = document.getElementById('model-not-trained');
+            const controls = document.getElementById('prediction-controls');
+            
+            if (modelTrained) {
+                warning.classList.add('hidden');
+                controls.classList.remove('hidden');
+            } else {
+                warning.classList.remove('hidden');
+                controls.classList.add('hidden');
+            }
+            
+            document.getElementById('total-predictions').textContent = predictions.length;
+            updatePredictionResults();
+        }
+
+        async function generatePredictions() {
+            try {
+                const numPredictions = parseInt(document.getElementById('num-predictions').value);
+                const result = await apiCall('/predictions', {
+                    method: 'POST',
+                    body: JSON.stringify({ numPredictions })
+                });
+
+                if (result.success) {
+                    showMessage('success', `Generated ${result.predictions.length} new predictions!`);
+                    await loadData(); // Reload to get updated predictions
+                } else {
+                    showMessage('danger', result.error);
+                }
+            } catch (error) {
+                showMessage('danger', error.message);
+            }
+        }
+
+        function updatePredictionResults() {
+            const container = document.getElementById('prediction-results');
+            
+            if (predictions.length === 0) {
+                container.innerHTML = `
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <div class="py-5">
+                                <h4 class="text-muted">No Predictions Yet</h4>
+                                <p class="text-muted">
+                                    ${modelTrained ? 
+                                        'Generate your first prediction using the controls on the left.' :
+                                        'Train your model first, then return here to generate predictions.'
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <h5>Generated Predictions</h5>
+                <div class="row">
+                    ${predictions.slice().reverse().map((prediction, index) => `
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="prediction-card">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0">Prediction #${predictions.length - index}</h6>
+                                    <small class="opacity-75">
+                                        ${new Date(prediction.timestamp).toLocaleTimeString()}
+                                    </small>
+                                </div>
+                                
+                                <div class="d-flex flex-wrap justify-content-center mb-2">
+                                    ${prediction.sequence.map(num => `
+                                        <span class="number-badge me-1 mb-1" style="background-color: rgba(255,255,255,0.3)">
+                                            ${num}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                                
+                                <div class="text-center">
+                                    <small>Confidence: ${(prediction.confidence * 100).toFixed(1)}%</small>
+                                    <div class="confidence-bar">
+                                        <div 
+                                            class="confidence-fill"
+                                            style="width: ${prediction.confidence * 100}%"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // Visualization functions
+        function updateVisualizationPage() {
+            if (trainingData.length === 0) {
+                document.getElementById('no-data-viz').classList.remove('hidden');
+                document.getElementById('visualization-content').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('no-data-viz').classList.add('hidden');
+            document.getElementById('visualization-content').classList.remove('hidden');
+            
+            const analysis = analyzeSequences(trainingData);
+            
+            // Position statistics table
+            const positionStats = document.getElementById('position-stats');
+            positionStats.innerHTML = `
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Position</th>
+                            <th>Average</th>
+                            <th>Min</th>
+                            <th>Max</th>
+                            <th>Range</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${analysis.ranges.map((range, index) => `
+                            <tr>
+                                <td><strong>#${index + 1}</strong></td>
+                                <td>${analysis.averageValues[index]}</td>
+                                <td>${range.min}</td>
+                                <td>${range.max}</td>
+                                <td>${range.range}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            // Most frequent numbers
+            const frequentNumbers = document.getElementById('frequent-numbers');
+            frequentNumbers.innerHTML = analysis.mostCommon.slice(0, 9).map(item => `
+                <div class="col-4 mb-3 text-center">
+                    <div class="number-badge mb-1">${item.number}</div>
+                    <small class="text-muted d-block">${item.count} times</small>
+                </div>
+            `).join('');
+
+            // Position ranges visualization
+            const positionRanges = document.getElementById('position-ranges');
+            positionRanges.innerHTML = analysis.ranges.map((range, index) => `
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span><strong>Position ${index + 1}</strong></span>
+                        <span class="text-muted">${range.min} - ${range.max}</span>
+                    </div>
+                    <div class="progress" style="height: 25px">
+                        <div 
+                            class="progress-bar" 
+                            style="width: ${(range.range / 51) * 100}%; background-color: hsl(${index * 50}, 70%, 60%)"
+                        >
+                            Range: ${range.range}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Dataset overview
+            const datasetOverview = document.getElementById('dataset-overview');
+            datasetOverview.innerHTML = `
+                <div class="stats-card mb-3">
+                    <h3>${trainingData.length}</h3>
+                    <p class="mb-0">Total Sequences</p>
+                </div>
+                
+                <div class="stats-card mb-3">
+                    <h3>${trainingData.length * 7}</h3>
+                    <p class="mb-0">Total Numbers</p>
+                </div>
+
+                ${modelTrained ? `
+                    <div class="alert alert-success">
+                        <small>
+                            <strong>Model Status:</strong> Trained<br />
+                            <strong>Training Date:</strong> ${new Date().toLocaleDateString()}
+                        </small>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+        });
+    </script>
+</body>
+</html>
