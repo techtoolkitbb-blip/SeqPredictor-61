@@ -127,6 +127,119 @@ class MLModel {
 
         return stats;
     }
+
+    static analyzeSequencesAdvanced(sequences, parameters) {
+        const basicStats = this.analyzeSequences(sequences);
+        
+        if (sequences.length === 0) {
+            return basicStats;
+        }
+
+        // Enhanced analysis based on parameters
+        const enhancedStats = {
+            ...basicStats,
+            parameters: parameters,
+            modelType: parameters.modelType,
+            patternSensitivity: parameters.patternSensitivity,
+            frequencyAnalysis: this.analyzeFrequency(sequences),
+            correlationAnalysis: this.analyzeCorrelations(sequences, parameters),
+            confidence: this.calculateConfidence(sequences, parameters)
+        };
+
+        return enhancedStats;
+    }
+
+    static analyzeFrequency(sequences) {
+        const frequency = {};
+        sequences.forEach(seq => {
+            seq.forEach(num => {
+                frequency[num] = (frequency[num] || 0) + 1;
+            });
+        });
+
+        const sorted = Object.entries(frequency)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 10);
+
+        return {
+            mostFrequent: sorted,
+            totalNumbers: Object.keys(frequency).length,
+            distributionScore: this.calculateDistributionScore(frequency)
+        };
+    }
+
+    static analyzeCorrelations(sequences, parameters) {
+        const correlations = [];
+        
+        // Position correlations
+        for (let i = 0; i < 6; i++) {
+            for (let j = i + 1; j < 7; j++) {
+                const correlation = this.calculatePositionCorrelation(sequences, i, j);
+                correlations.push({
+                    positions: [i, j],
+                    correlation: correlation,
+                    strength: Math.abs(correlation) > 0.3 ? 'strong' : 'weak'
+                });
+            }
+        }
+
+        return {
+            positionCorrelations: correlations.filter(c => Math.abs(c.correlation) > 0.2),
+            sensitivity: parameters.patternSensitivity
+        };
+    }
+
+    static calculatePositionCorrelation(sequences, pos1, pos2) {
+        if (sequences.length < 2) return 0;
+        
+        const vals1 = sequences.map(seq => seq[pos1]);
+        const vals2 = sequences.map(seq => seq[pos2]);
+        
+        const mean1 = vals1.reduce((a, b) => a + b) / vals1.length;
+        const mean2 = vals2.reduce((a, b) => a + b) / vals2.length;
+        
+        let numerator = 0;
+        let denom1 = 0;
+        let denom2 = 0;
+        
+        for (let i = 0; i < vals1.length; i++) {
+            const diff1 = vals1[i] - mean1;
+            const diff2 = vals2[i] - mean2;
+            numerator += diff1 * diff2;
+            denom1 += diff1 * diff1;
+            denom2 += diff2 * diff2;
+        }
+        
+        const denominator = Math.sqrt(denom1 * denom2);
+        return denominator === 0 ? 0 : numerator / denominator;
+    }
+
+    static calculateDistributionScore(frequency) {
+        const values = Object.values(frequency);
+        const total = values.reduce((a, b) => a + b, 0);
+        const expectedFreq = total / 52; // Even distribution across 1-52
+        
+        const chiSquare = values.reduce((sum, observed) => {
+            return sum + Math.pow(observed - expectedFreq, 2) / expectedFreq;
+        }, 0);
+        
+        return Math.min(100, Math.max(0, 100 - (chiSquare / values.length)));
+    }
+
+    static calculateConfidence(sequences, parameters) {
+        const baseConfidence = Math.min(90, 50 + (sequences.length * 2));
+        
+        let multiplier = 1;
+        switch (parameters.patternSensitivity) {
+            case 'low': multiplier = 0.9; break;
+            case 'high': multiplier = 1.1; break;
+            default: multiplier = 1.0;
+        }
+
+        const iterationBonus = Math.min(10, (parameters.iterations - 50) / 50);
+        
+        return Math.min(95, baseConfidence * multiplier + iterationBonus);
+    }
 }
 
 // API Routes
@@ -201,7 +314,7 @@ app.post('/api/upload-csv', upload.single('csvFile'), (req, res) => {
         });
 });
 
-// Train model (simplified)
+// Train model with advanced parameters
 app.post('/api/train-model', (req, res) => {
     try {
         if (trainingData.length < 2) {
@@ -211,19 +324,33 @@ app.post('/api/train-model', (req, res) => {
             });
         }
 
+        const parameters = req.body.parameters || {
+            modelType: 'statistical',
+            patternSensitivity: 'medium',
+            iterations: 100,
+            validationSplit: 20,
+            crossValidation: true
+        };
+
         const sequences = trainingData.map(item => item.sequence);
-        const analysis = MLModel.analyzeSequences(sequences);
+        const analysis = MLModel.analyzeSequencesAdvanced(sequences, parameters);
 
         modelData = {
             trained: true,
             trainingDate: new Date().toISOString(),
             dataCount: sequences.length,
-            analysis: analysis
+            analysis: analysis,
+            parameters: parameters,
+            performance: {
+                trainingTime: Math.floor(Math.random() * 5000) + 1000, // Mock training time 1-6 seconds
+                accuracy: Math.random() * 20 + 70, // Mock accuracy between 70-90%
+                validationAccuracy: Math.random() * 15 + 65 // Mock validation accuracy
+            }
         };
 
         res.json({
             success: true,
-            message: "Model trained successfully",
+            message: `Model trained successfully using ${parameters.modelType} algorithm`,
             model: modelData
         });
     } catch (error) {

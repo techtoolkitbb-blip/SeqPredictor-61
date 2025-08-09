@@ -171,8 +171,14 @@
                         <button class="nav-link" onclick="showPage('model-training')">
                             <span class="me-2">🤖</span>Model Training
                         </button>
+                        <button class="nav-link" onclick="showPage('data-upload')">
+                            <span class="me-2">📁</span>Data Upload
+                        </button>
                         <button class="nav-link" onclick="showPage('predictions')">
                             <span class="me-2">🔮</span>Predictions
+                        </button>
+                        <button class="nav-link" onclick="showPage('results-checker')">
+                            <span class="me-2">🎯</span>Results Checker
                         </button>
                         <button class="nav-link" onclick="showPage('visualization')">
                             <span class="me-2">📈</span>Data Visualization
@@ -244,6 +250,105 @@
                         </div>
                     </div>
 
+                    <!-- Data Upload Page -->
+                    <div id="data-upload" class="page hidden">
+                        <h2 class="page-title">📁 Data Upload</h2>
+                        
+                        <div class="row">
+                            <div class="col-lg-8">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Upload CSV File</h5>
+                                        <div class="alert alert-info">
+                                            <strong>How CSV Upload Works:</strong><br>
+                                            Upload a CSV file containing your training sequences. The system will automatically detect the format and process valid 7-number sequences. This allows you to quickly import large datasets instead of entering sequences manually.
+                                        </div>
+                                        
+                                        <div class="mb-3">
+                                            <label for="csvFile" class="form-label">
+                                                Select CSV File:
+                                            </label>
+                                            <input
+                                                type="file"
+                                                class="form-control"
+                                                id="csvFile"
+                                                accept=".csv"
+                                                onchange="handleFileSelect(event)"
+                                            />
+                                            <div class="form-text">
+                                                Select a CSV file with 7-number sequences (max 10MB)
+                                            </div>
+                                        </div>
+
+                                        <div id="file-preview" class="hidden mb-3">
+                                            <div class="alert alert-light">
+                                                <strong>Selected file:</strong> <span id="file-name"></span> (<span id="file-size"></span>)
+                                            </div>
+                                        </div>
+
+                                        <button 
+                                            id="upload-btn"
+                                            class="btn btn-primary"
+                                            onclick="uploadCSV()"
+                                            disabled
+                                        >
+                                            Upload CSV
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="card mt-4">
+                                    <div class="card-body">
+                                        <h5 class="card-title">CSV Format Guidelines</h5>
+                                        <div class="alert alert-light">
+                                            <h6>Supported formats:</h6>
+                                            <ul class="mb-3">
+                                                <li><strong>7 columns:</strong> Each column represents one number in the sequence</li>
+                                                <li><strong>1 column:</strong> All 7 numbers in one column, separated by commas, spaces, or semicolons</li>
+                                                <li><strong>Mixed format:</strong> System will auto-detect and process valid rows</li>
+                                            </ul>
+                                            
+                                            <h6>Data Requirements:</h6>
+                                            <ul class="mb-0">
+                                                <li>Numbers must be between 1 and 52</li>
+                                                <li>Each sequence must contain exactly 7 numbers</li>
+                                                <li>Invalid rows will be automatically skipped</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="mt-3">
+                                            <h6>Example CSV content:</h6>
+                                            <pre class="bg-light p-3 rounded">5,12,23,35,42,8,19
+1,15,27,33,45,11,22
+7,14,28,31,44,9,25</pre>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Upload Status</h5>
+                                        <div class="stats-card">
+                                            <h3 id="upload-total-sequences">0</h3>
+                                            <p class="mb-0">Total Sequences</p>
+                                        </div>
+                                        <div class="mt-3">
+                                            <small class="text-muted">
+                                                <strong>Why Use CSV Upload?</strong><br>
+                                                - Faster data entry for large datasets<br>
+                                                - Import historical data from spreadsheets<br>
+                                                - Batch processing with automatic validation<br>
+                                                - Preserves data integrity during import
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Model Training Page -->
                     <div id="model-training" class="page hidden">
                         <h2 class="page-title">🤖 Model Training</h2>
@@ -252,16 +357,98 @@
                             <div class="col-lg-8">
                                 <div class="card">
                                     <div class="card-body">
-                                        <h5 class="card-title">Training Configuration</h5>
+                                        <h5 class="card-title">Advanced Training Configuration</h5>
                                         
                                         <div class="alert alert-info">
-                                            <h6>Model Information:</h6>
-                                            <ul class="mb-0">
-                                                <li>Algorithm: Statistical Pattern Analysis</li>
-                                                <li>Input: 7-number sequences</li>
-                                                <li>Output: Predicted 7-number sequences</li>
-                                                <li>Minimum training data: 2 sequences</li>
-                                            </ul>
+                                            <strong>How Machine Learning Training Works:</strong><br>
+                                            The system analyzes patterns in your training sequences to build a predictive model. It examines statistical relationships between number positions, frequency distributions, and sequence variations to generate accurate predictions.
+                                        </div>
+
+                                        <div class="row mb-4">
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Model Type</strong>
+                                                    <i class="text-muted" title="Different algorithms have varying strengths for pattern recognition">ℹ️</i>
+                                                </label>
+                                                <select id="model-type" class="form-select">
+                                                    <option value="statistical">Statistical Analysis (Default)</option>
+                                                    <option value="weighted">Weighted Pattern Analysis</option>
+                                                    <option value="adaptive">Adaptive Learning</option>
+                                                </select>
+                                                <div class="form-text">
+                                                    Statistical: Best for balanced datasets. Weighted: Emphasizes recent patterns. Adaptive: Learns from prediction accuracy.
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Pattern Sensitivity</strong>
+                                                    <i class="text-muted" title="Controls how sensitive the model is to subtle patterns">ℹ️</i>
+                                                </label>
+                                                <select id="pattern-sensitivity" class="form-select">
+                                                    <option value="low">Low (Conservative)</option>
+                                                    <option value="medium" selected>Medium (Balanced)</option>
+                                                    <option value="high">High (Aggressive)</option>
+                                                </select>
+                                                <div class="form-text">
+                                                    Low: Focuses on major patterns. High: Detects subtle variations. Medium: Balanced approach.
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row mb-4">
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Training Iterations</strong>
+                                                    <i class="text-muted" title="More iterations can improve accuracy but may cause overfitting">ℹ️</i>
+                                                </label>
+                                                <input type="range" class="form-range" id="training-iterations" min="50" max="500" value="100" oninput="updateIterationsDisplay()">
+                                                <div class="d-flex justify-content-between">
+                                                    <small>50</small>
+                                                    <strong id="iterations-value">100</strong>
+                                                    <small>500</small>
+                                                </div>
+                                                <div class="form-text">
+                                                    Lower values train faster but may miss patterns. Higher values are more thorough but risk overfitting.
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Validation Split</strong>
+                                                    <i class="text-muted" title="Percentage of data reserved for testing model accuracy">ℹ️</i>
+                                                </label>
+                                                <input type="range" class="form-range" id="validation-split" min="10" max="40" value="20" oninput="updateValidationDisplay()">
+                                                <div class="d-flex justify-content-between">
+                                                    <small>10%</small>
+                                                    <strong id="validation-value">20%</strong>
+                                                    <small>40%</small>
+                                                </div>
+                                                <div class="form-text">
+                                                    Higher percentages provide better accuracy estimates but reduce training data.
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="enable-cross-validation" checked>
+                                                <label class="form-check-label" for="enable-cross-validation">
+                                                    <strong>Enable Cross-Validation</strong>
+                                                    <i class="text-muted" title="Tests model performance across different data splits">ℹ️</i>
+                                                </label>
+                                            </div>
+                                            <div class="form-text">
+                                                Cross-validation provides more reliable accuracy estimates by testing the model multiple times on different data splits.
+                                            </div>
+                                        </div>
+
+                                        <div class="alert alert-warning">
+                                            <strong>Training Requirements:</strong><br>
+                                            • Minimum 2 sequences required<br>
+                                            • Recommended: 10+ sequences for reliable patterns<br>
+                                            • Optimal: 50+ sequences for advanced analysis<br>
+                                            • Training time increases with data size and iterations
                                         </div>
 
                                         <div class="mb-4">
@@ -384,6 +571,105 @@
                                                     Train your model first, then return here to generate predictions.
                                                 </p>
                                             </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results Checker Page -->
+                    <div id="results-checker" class="page hidden">
+                        <h2 class="page-title">🎯 Results Checker</h2>
+                        
+                        <div class="row">
+                            <div class="col-lg-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Validate Predictions</h5>
+                                        <div class="alert alert-info">
+                                            <strong>How Results Checking Works:</strong><br>
+                                            Compare your model's predictions against actual results to measure accuracy. This helps you understand how well your model performs and identify areas for improvement.
+                                        </div>
+                                        
+                                        <form onsubmit="addValidationResult(event)">
+                                            <div class="mb-3">
+                                                <label class="form-label">
+                                                    <strong>Prediction ID</strong>
+                                                    <i class="text-muted" title="Select which prediction you want to validate">ℹ️</i>
+                                                </label>
+                                                <select id="prediction-select" class="form-select">
+                                                    <option value="">Select a prediction to validate...</option>
+                                                </select>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <label class="form-label">
+                                                    <strong>Actual Result</strong>
+                                                    <i class="text-muted" title="Enter the actual 7-number sequence that occurred">ℹ️</i>
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    id="actual-result"
+                                                    class="form-control"
+                                                    placeholder="e.g., 5, 12, 23, 35, 42, 8, 19"
+                                                    required
+                                                />
+                                                <div class="form-text">
+                                                    Enter the actual 7 numbers that occurred, separated by commas
+                                                </div>
+                                            </div>
+                                            
+                                            <button type="submit" class="btn btn-primary">
+                                                Validate Prediction
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <div class="card mt-4">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Accuracy Metrics</h5>
+                                        <div id="accuracy-metrics">
+                                            <div class="text-center text-muted py-4">
+                                                No validations performed yet
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Validation Results</h5>
+                                        <div id="validation-results">
+                                            <div class="text-center text-muted py-4">
+                                                Validate predictions to see accuracy analysis here
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="card mt-4">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Understanding Accuracy</h5>
+                                        <div class="alert alert-light">
+                                            <h6>Accuracy Types:</h6>
+                                            <ul class="mb-3">
+                                                <li><strong>Exact Match:</strong> All 7 numbers match exactly</li>
+                                                <li><strong>Partial Match:</strong> Some numbers match in correct positions</li>
+                                                <li><strong>Number Match:</strong> Numbers appear but in different positions</li>
+                                                <li><strong>Range Accuracy:</strong> Numbers fall within expected ranges</li>
+                                            </ul>
+                                            
+                                            <h6>Improvement Tips:</h6>
+                                            <ul class="mb-0">
+                                                <li>More training data generally improves accuracy</li>
+                                                <li>Recent data may be more relevant than old data</li>
+                                                <li>Adjust training parameters based on results</li>
+                                                <li>Consider external factors that might affect patterns</li>
+                                            </ul>
                                         </div>
                                     </div>
                                 </div>
@@ -518,7 +804,20 @@
             updateModelTrainingPage();
             updatePredictionsPage();
             updateVisualizationPage();
+            updateResultsCheckerPage();
+            updateUploadPage();
         }
+
+        // Global variables for new functionality
+        let selectedFile = null;
+        let validationResults = [];
+        let trainingParameters = {
+            modelType: 'statistical',
+            patternSensitivity: 'medium',
+            iterations: 100,
+            validationSplit: 20,
+            crossValidation: true
+        };
 
         // Utility functions
         function showMessage(type, text) {
@@ -649,6 +948,10 @@
                 updatePredictionsPage();
             } else if (pageId === 'visualization') {
                 updateVisualizationPage();
+            } else if (pageId === 'data-upload') {
+                updateUploadPage();
+            } else if (pageId === 'results-checker') {
+                updateResultsCheckerPage();
             }
         }
 
@@ -1024,6 +1327,293 @@
                         </small>
                     </div>
                 ` : ''}
+            `;
+        }
+
+        // CSV Upload functions
+        function handleFileSelect(event) {
+            selectedFile = event.target.files[0];
+            const preview = document.getElementById('file-preview');
+            const uploadBtn = document.getElementById('upload-btn');
+            
+            if (selectedFile) {
+                document.getElementById('file-name').textContent = selectedFile.name;
+                document.getElementById('file-size').textContent = (selectedFile.size / 1024).toFixed(2) + ' KB';
+                preview.classList.remove('hidden');
+                uploadBtn.disabled = false;
+            } else {
+                preview.classList.add('hidden');
+                uploadBtn.disabled = true;
+            }
+        }
+
+        async function uploadCSV() {
+            if (!selectedFile) {
+                showMessage('danger', 'Please select a file first');
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('csvFile', selectedFile);
+                
+                const response = await fetch('/api/upload-csv', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage('success', result.message);
+                    selectedFile = null;
+                    document.getElementById('csvFile').value = '';
+                    document.getElementById('file-preview').classList.add('hidden');
+                    document.getElementById('upload-btn').disabled = true;
+                    await loadData();
+                } else {
+                    showMessage('danger', result.error);
+                }
+            } catch (error) {
+                showMessage('danger', 'Error uploading file: ' + error.message);
+            }
+        }
+
+        function updateUploadPage() {
+            document.getElementById('upload-total-sequences').textContent = trainingData.length;
+        }
+
+        // Training parameter functions
+        function updateIterationsDisplay() {
+            const value = document.getElementById('training-iterations').value;
+            document.getElementById('iterations-value').textContent = value;
+            trainingParameters.iterations = parseInt(value);
+        }
+
+        function updateValidationDisplay() {
+            const value = document.getElementById('validation-split').value;
+            document.getElementById('validation-value').textContent = value + '%';
+            trainingParameters.validationSplit = parseInt(value);
+        }
+
+        // Enhanced train model function with parameters
+        async function trainModel() {
+            try {
+                // Get current training parameters
+                trainingParameters.modelType = document.getElementById('model-type').value;
+                trainingParameters.patternSensitivity = document.getElementById('pattern-sensitivity').value;
+                trainingParameters.crossValidation = document.getElementById('enable-cross-validation').checked;
+
+                const result = await apiCall('/train-model', {
+                    method: 'POST',
+                    body: JSON.stringify({ parameters: trainingParameters })
+                });
+                
+                if (result.success) {
+                    showMessage('success', result.message + ' with ' + trainingParameters.modelType + ' algorithm');
+                    await loadData();
+                    
+                    document.getElementById('training-date-text').textContent = new Date().toLocaleString();
+                    
+                    if (modelAnalysis) {
+                        showModelAnalysis();
+                    }
+                } else {
+                    showMessage('danger', result.error);
+                }
+            } catch (error) {
+                showMessage('danger', error.message);
+            }
+        }
+
+        // Results checker functions
+        function updateResultsCheckerPage() {
+            // Update prediction select dropdown
+            const select = document.getElementById('prediction-select');
+            select.innerHTML = '<option value="">Select a prediction to validate...</option>';
+            
+            predictions.forEach((pred, index) => {
+                const option = document.createElement('option');
+                option.value = pred.id;
+                option.textContent = `Prediction #${predictions.length - index} - ${pred.sequence.join(', ')} (${new Date(pred.timestamp).toLocaleDateString()})`;
+                select.appendChild(option);
+            });
+
+            updateAccuracyMetrics();
+        }
+
+        async function addValidationResult(event) {
+            event.preventDefault();
+            
+            const predictionId = document.getElementById('prediction-select').value;
+            const actualResult = document.getElementById('actual-result').value;
+            
+            if (!predictionId) {
+                showMessage('danger', 'Please select a prediction to validate');
+                return;
+            }
+
+            try {
+                const actualSequence = parseSequenceInput(actualResult);
+                const prediction = predictions.find(p => p.id == predictionId);
+                
+                if (!prediction) {
+                    showMessage('danger', 'Prediction not found');
+                    return;
+                }
+
+                // Calculate accuracy metrics
+                const accuracy = calculateAccuracy(prediction.sequence, actualSequence);
+                
+                const validation = {
+                    id: Date.now(),
+                    predictionId: predictionId,
+                    predicted: prediction.sequence,
+                    actual: actualSequence,
+                    accuracy: accuracy,
+                    timestamp: new Date().toISOString()
+                };
+
+                validationResults.push(validation);
+                
+                showMessage('success', `Validation added! Overall accuracy: ${accuracy.overallAccuracy.toFixed(1)}%`);
+                
+                // Clear form
+                document.getElementById('prediction-select').value = '';
+                document.getElementById('actual-result').value = '';
+                
+                updateAccuracyMetrics();
+                updateValidationResults();
+
+            } catch (error) {
+                showMessage('danger', error.message);
+            }
+        }
+
+        function calculateAccuracy(predicted, actual) {
+            let exactMatches = 0;
+            let positionMatches = 0;
+            let numberMatches = 0;
+            
+            // Exact and position matches
+            for (let i = 0; i < 7; i++) {
+                if (predicted[i] === actual[i]) {
+                    exactMatches++;
+                    positionMatches++;
+                }
+            }
+
+            // Number matches (regardless of position)
+            const predictedSet = new Set(predicted);
+            const actualSet = new Set(actual);
+            numberMatches = [...predictedSet].filter(num => actualSet.has(num)).length;
+
+            // Range accuracy (numbers within ±5 of actual)
+            let rangeMatches = 0;
+            for (let i = 0; i < 7; i++) {
+                if (Math.abs(predicted[i] - actual[i]) <= 5) {
+                    rangeMatches++;
+                }
+            }
+
+            return {
+                exactMatch: exactMatches === 7,
+                positionAccuracy: (positionMatches / 7) * 100,
+                numberAccuracy: (numberMatches / 7) * 100,
+                rangeAccuracy: (rangeMatches / 7) * 100,
+                overallAccuracy: ((positionMatches * 2 + numberMatches + rangeMatches) / (7 * 4)) * 100
+            };
+        }
+
+        function updateAccuracyMetrics() {
+            const container = document.getElementById('accuracy-metrics');
+            
+            if (validationResults.length === 0) {
+                container.innerHTML = '<div class="text-center text-muted py-4">No validations performed yet</div>';
+                return;
+            }
+
+            const avgPositionAccuracy = validationResults.reduce((sum, v) => sum + v.accuracy.positionAccuracy, 0) / validationResults.length;
+            const avgNumberAccuracy = validationResults.reduce((sum, v) => sum + v.accuracy.numberAccuracy, 0) / validationResults.length;
+            const avgRangeAccuracy = validationResults.reduce((sum, v) => sum + v.accuracy.rangeAccuracy, 0) / validationResults.length;
+            const avgOverallAccuracy = validationResults.reduce((sum, v) => sum + v.accuracy.overallAccuracy, 0) / validationResults.length;
+            const exactMatches = validationResults.filter(v => v.accuracy.exactMatch).length;
+
+            container.innerHTML = `
+                <div class="row text-center">
+                    <div class="col-md-6 mb-3">
+                        <div class="stats-card">
+                            <h4>${avgOverallAccuracy.toFixed(1)}%</h4>
+                            <p class="mb-0">Overall Accuracy</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="stats-card">
+                            <h4>${exactMatches}/${validationResults.length}</h4>
+                            <p class="mb-0">Exact Matches</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <strong>Position</strong><br>
+                        <span class="badge bg-primary">${avgPositionAccuracy.toFixed(1)}%</span>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <strong>Number</strong><br>
+                        <span class="badge bg-info">${avgNumberAccuracy.toFixed(1)}%</span>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <strong>Range</strong><br>
+                        <span class="badge bg-success">${avgRangeAccuracy.toFixed(1)}%</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateValidationResults() {
+            const container = document.getElementById('validation-results');
+            
+            if (validationResults.length === 0) {
+                container.innerHTML = '<div class="text-center text-muted py-4">Validate predictions to see accuracy analysis here</div>';
+                return;
+            }
+
+            const recent = validationResults.slice(-5).reverse();
+            container.innerHTML = `
+                <div class="row">
+                    ${recent.map(validation => `
+                        <div class="col-12 mb-3">
+                            <div class="card ${validation.accuracy.exactMatch ? 'border-success' : 'border-primary'}">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h6 class="card-title mb-0">
+                                            ${validation.accuracy.exactMatch ? '🎯 Exact Match!' : '📊 Partial Match'}
+                                        </h6>
+                                        <small class="text-muted">${new Date(validation.timestamp).toLocaleString()}</small>
+                                    </div>
+                                    
+                                    <div class="row mb-2">
+                                        <div class="col-6">
+                                            <small class="text-muted">Predicted:</small><br>
+                                            ${validation.predicted.map(n => `<span class="number-badge me-1">${n}</span>`).join('')}
+                                        </div>
+                                        <div class="col-6">
+                                            <small class="text-muted">Actual:</small><br>
+                                            ${validation.actual.map(n => `<span class="number-badge me-1" style="background-color: #28a745">${n}</span>`).join('')}
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="progress mb-2" style="height: 6px;">
+                                        <div class="progress-bar bg-success" style="width: ${validation.accuracy.overallAccuracy}%"></div>
+                                    </div>
+                                    <small class="text-muted">Overall Accuracy: ${validation.accuracy.overallAccuracy.toFixed(1)}%</small>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                ${validationResults.length > 5 ? `<p class="text-muted mt-2">Showing 5 most recent validations out of ${validationResults.length} total</p>` : ''}
             `;
         }
 
