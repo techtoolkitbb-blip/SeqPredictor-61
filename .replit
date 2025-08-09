@@ -18,16 +18,35 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Web App Server"
+args = "Streamlit ML App"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Enhanced ML Streamlit App"
 
 [[workflows.workflow]]
-name = "Web App Server"
+name = "Streamlit ML App"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "node server/index.js"
+args = "streamlit run app.py --server.port 5000"
 waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "Enhanced ML Streamlit App"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "streamlit run app.py --server.port 5000"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [[ports]]
 localPort = 5000
