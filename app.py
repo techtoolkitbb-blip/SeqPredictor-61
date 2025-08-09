@@ -141,28 +141,40 @@ def scrape_lottery_data(from_date, to_date):
         
         for table in tables:
             # Check if this table has the lottery data structure
-            rows = table.find_all('tr')
-            if len(rows) < 2:  # Need at least header + 1 data row
+            if hasattr(table, 'find_all'):
+                rows = table.find_all('tr')
+                if len(rows) < 2:  # Need at least header + 1 data row
+                    continue
+                
+                # Look for the header row with lottery-specific content
+                header_row = rows[0]
+                if hasattr(header_row, 'find_all'):
+                    header_cells = header_row.find_all(['th', 'td'])
+                    header_text = ' '.join([cell.get_text(strip=True) if hasattr(cell, 'get_text') else str(cell) for cell in header_cells])
+                else:
+                    continue
+            
+                # Check if this looks like the lottery results table
+                if any(keyword in header_text.lower() for keyword in ['draw', 'date', '#1', '#2', '#3', '#4', '#5', '#6', 'bonus']):
+                    lottery_table = table
+                    break
+            else:
                 continue
-            
-            # Look for the header row with lottery-specific content
-            header_row = rows[0]
-            header_cells = header_row.find_all(['th', 'td'])
-            header_text = ' '.join([cell.get_text(strip=True) for cell in header_cells])
-            
-            # Check if this looks like the lottery results table
-            if any(keyword in header_text.lower() for keyword in ['draw', 'date', '#1', '#2', '#3', '#4', '#5', '#6', 'bonus']):
-                lottery_table = table
-                break
         
         if not lottery_table:
             return [], f"No lottery data table found. Found {len(tables)} tables total."
         
         # Parse the lottery table
-        rows = lottery_table.find_all('tr')
+        if hasattr(lottery_table, 'find_all'):
+            rows = lottery_table.find_all('tr')
+        else:
+            return [], "Invalid lottery table structure"
         
         for row in rows[1:]:  # Skip header row
-            cells = row.find_all('td')
+            if hasattr(row, 'find_all'):
+                cells = row.find_all('td')
+            else:
+                continue
             if len(cells) < 8:  # Need date + 6 numbers + bonus
                 continue
                 
@@ -171,18 +183,22 @@ def scrape_lottery_data(from_date, to_date):
                 
                 # Extract the 6 main numbers from columns 1-6 (skip date column 0)
                 for i in range(1, 7):  # Columns 1-6 contain main numbers
-                    cell = cells[i]
-                    # Look for number in <b> tag
-                    b_tag = cell.find('b')
-                    if b_tag:
-                        number_text = b_tag.get_text(strip=True)
-                        if number_text.isdigit():
-                            numbers.append(int(number_text))
-                    else:
+                    if i < len(cells):
+                        cell = cells[i]
+                        # Look for number in <b> tag
+                        if hasattr(cell, 'find'):
+                            b_tag = cell.find('b')
+                            if b_tag and hasattr(b_tag, 'get_text'):
+                                number_text = b_tag.get_text(strip=True)
+                                if number_text.isdigit():
+                                    numbers.append(int(number_text))
+                                    continue
+                        
                         # Fallback to direct cell text
-                        cell_text = cell.get_text(strip=True)
-                        if cell_text.isdigit():
-                            numbers.append(int(cell_text))
+                        if hasattr(cell, 'get_text'):
+                            cell_text = cell.get_text(strip=True)
+                            if cell_text.isdigit():
+                                numbers.append(int(cell_text))
                 
                 # Extract bonus number from last column (column 7)
                 # Bonus is in: <button type="button" class="btn btn-danger btn-sm"><b>22</b></button>
@@ -190,16 +206,17 @@ def scrape_lottery_data(from_date, to_date):
                     bonus_cell = cells[7]
                     
                     # Look for button with bonus number
-                    button = bonus_cell.find('button')
-                    if button:
-                        b_tag = button.find('b')
-                        if b_tag:
-                            bonus_text = b_tag.get_text(strip=True)
-                            if bonus_text.isdigit():
-                                numbers.append(int(bonus_text))
+                    if hasattr(bonus_cell, 'find'):
+                        button = bonus_cell.find('button')
+                        if button and hasattr(button, 'find'):
+                            b_tag = button.find('b')
+                            if b_tag and hasattr(b_tag, 'get_text'):
+                                bonus_text = b_tag.get_text(strip=True)
+                                if bonus_text.isdigit():
+                                    numbers.append(int(bonus_text))
                     
                     # Fallback methods for bonus
-                    if len(numbers) == 6:  # Still need bonus
+                    if len(numbers) == 6 and hasattr(bonus_cell, 'find_all'):  # Still need bonus
                         # Try any <b> tag in the cell
                         b_tags = bonus_cell.find_all('b')
                         for b_tag in b_tags:
@@ -583,20 +600,30 @@ def model_training_page():
         )
     
     # Initialize enhanced default parameters with higher limits
+    # Neural Network defaults
+    default_hidden_layers = (500, 400, 300)  # Enhanced default architecture
+    default_max_iterations = 5000  # Higher default epochs
+    default_learning_rate = 0.001
+    default_solver = "adam"
+    default_activation = "relu"
+    default_alpha = 0.0001
+    default_early_stopping_patience = 30  # More patience for convergence
+    
+    # Random Forest defaults
+    default_n_estimators = 200
+    default_max_depth = 15
+    
+    # SVR defaults
+    default_kernel = "rbf"
+    default_C = 1.0
+    
+    # Override defaults based on selected model type
     if model_type == "Neural Network":
-        default_hidden_layers = (500, 400, 300)  # Enhanced default architecture
-        default_max_iterations = 5000  # Higher default epochs
-        default_learning_rate = 0.001
-        default_solver = "adam"
-        default_activation = "relu"
-        default_alpha = 0.0001
-        default_early_stopping_patience = 30  # More patience for convergence
+        pass  # Neural Network defaults already set above
     elif model_type == "Random Forest":
-        default_n_estimators = 200
-        default_max_depth = 15
+        pass  # Random Forest defaults already set above
     else:  # SVR
-        default_kernel = "rbf"
-        default_C = 1.0
+        pass  # SVR defaults already set above
 
     # Advanced parameters with detailed explanations
     with st.expander("🧠 Advanced Parameters - Understanding How Each Setting Affects Predictions"):
@@ -772,32 +799,23 @@ def model_training_page():
                 else:
                     st.success("✅ Balanced approach")
 
-    # Ensure all parameters are defined outside the expander (fallback to defaults if not set)
-    if model_type == "Neural Network":
-        if 'hidden_layers' not in locals():
-            hidden_layers = default_hidden_layers
-        if 'max_iterations' not in locals():
-            max_iterations = default_max_iterations
-        if 'learning_rate' not in locals():
-            learning_rate = default_learning_rate
-        if 'solver' not in locals():
-            solver = default_solver
-        if 'activation' not in locals():
-            activation = default_activation
-        if 'alpha' not in locals():
-            alpha = default_alpha
-        if 'early_stopping_patience' not in locals():
-            early_stopping_patience = default_early_stopping_patience
-    elif model_type == "Random Forest":
-        if 'n_estimators' not in locals():
-            n_estimators = default_n_estimators
-        if 'max_depth' not in locals():
-            max_depth = default_max_depth
-    else:  # SVR
-        if 'kernel' not in locals():
-            kernel = default_kernel
-        if 'C' not in locals():
-            C = default_C
+    # Initialize all variables to defaults first, then override in expander
+    # Neural Network variables
+    hidden_layers = default_hidden_layers
+    max_iterations = default_max_iterations
+    learning_rate = default_learning_rate
+    solver = default_solver
+    activation = default_activation
+    alpha = default_alpha
+    early_stopping_patience = default_early_stopping_patience
+    
+    # Random Forest variables
+    n_estimators = default_n_estimators
+    max_depth = default_max_depth
+    
+    # SVR variables
+    kernel = default_kernel
+    C = default_C
 
     if st.button("🚀 Train Model", type="primary"):
         # Create containers for progress and results
@@ -1169,9 +1187,9 @@ def predictions_page():
                     st.subheader("🔥 Most Occurring Numbers")
                     if summary_stats['most_occurring']:
                         most_occurring_df = pd.DataFrame(
-                            summary_stats['most_occurring'][:5],  # Show top 5
-                            columns=['Number', 'Occurrences']
+                            summary_stats['most_occurring'][:5]  # Show top 5
                         )
+                        most_occurring_df.columns = ['Number', 'Occurrences']
                         most_occurring_df['Percentage'] = round(
                             (most_occurring_df['Occurrences'] / summary_stats['total_predictions']) * 100, 1
                         )
@@ -1183,9 +1201,9 @@ def predictions_page():
                     st.subheader("⭐ Highest Avg Probability")
                     if summary_stats['highest_probability']:
                         highest_prob_df = pd.DataFrame(
-                            summary_stats['highest_probability'][:5],  # Show top 5
-                            columns=['Number', 'Avg Probability (%)']
+                            summary_stats['highest_probability'][:5]  # Show top 5
                         )
+                        highest_prob_df.columns = ['Number', 'Avg Probability (%)']
                         st.dataframe(highest_prob_df, use_container_width=True, hide_index=True)
                     else:
                         st.info("No data available")
@@ -1833,7 +1851,7 @@ def create_results_table(predictions_df, actual_results):
         # Add numbers, probabilities, and match indicators
         matches = 0
         for i, num in enumerate(prediction_numbers[:7]):
-            result_row[f'Num_{i+1}'] = num
+            result_row[f'Num_{i+1}'] = str(num)
             
             # Add probability if available
             if i < len(prediction_probabilities):
@@ -1846,7 +1864,7 @@ def create_results_table(predictions_df, actual_results):
                 result_row[f'Match_{i+1}'] = '✅'
                 matches += 1
             else:
-                result_row[f'Match_{i+1}'] = ''
+                result_row[f'Match_{i+1}'] = '-'
         
         result_row['Total_Matches'] = matches
         result_row['Match_Percentage'] = f"{(matches/7)*100:.1f}%"
