@@ -7,6 +7,7 @@ from sklearn.svm import SVR
 from sklearn.multioutput import MultiOutputRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.preprocessing import StandardScaler
+from database_manager import DatabaseManager
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -45,6 +46,15 @@ class SequencePredictor:
             'number_relationships': {},  # Relationships between numbers
             'temporal_patterns': []  # Time-based patterns if available
         }
+        
+        # Database integration for continuous learning
+        try:
+            self.db = DatabaseManager()
+            self.continuous_learning_enabled = True
+        except Exception as e:
+            print(f"Database connection failed: {e}")
+            self.db = None
+            self.continuous_learning_enabled = False
     
     def prepare_data(self, sequences):
         """
@@ -1214,6 +1224,13 @@ class SequencePredictor:
         
         self.reinforcement_episodes.append(episode)
         
+        # Save to database if enabled
+        if self.continuous_learning_enabled:
+            try:
+                self.db.add_validation_result(predicted_sequence, actual_sequence, prediction_confidence)
+            except Exception as e:
+                print(f"Error saving validation result to database: {e}")
+        
         # Keep only recent episodes (last 100 for memory efficiency)
         if len(self.reinforcement_episodes) > 100:
             self.reinforcement_episodes = self.reinforcement_episodes[-100:]
@@ -1221,6 +1238,9 @@ class SequencePredictor:
         # Update pattern memory based on successful episodes
         if reward > 1.0:  # Only learn from reasonably successful episodes
             self._update_pattern_memory(predicted_sequence, actual_sequence, reward)
+            # Save pattern learning to database
+            if self.continuous_learning_enabled:
+                self._save_pattern_learning_to_db()
         
         return episode
     
@@ -1286,3 +1306,218 @@ class SequencePredictor:
             'pattern_discoveries': len(self.accuracy_boosters['sequence_patterns']),
             'position_insights': len(self.accuracy_boosters['position_frequency'])
         }
+    
+    def sync_with_database(self):
+        """Sync model data with database for continuous learning"""
+        if not self.continuous_learning_enabled:
+            return
+        
+        try:
+            # Load training data from database
+            db_sequences = self.db.get_all_training_sequences()
+            if db_sequences:
+                self.original_training_data = db_sequences
+            
+            # Load validation results for reinforcement learning
+            validation_results = self.db.get_recent_validation_results()
+            for result in validation_results:
+                episode = {
+                    'predicted_sequence': result['predicted_sequence'],
+                    'actual_sequence': result['actual_sequence'],
+                    'reward': result['reward'],
+                    'match_count': result['matches'],
+                    'confidence': result['confidence'],
+                    'timestamp': result['timestamp']
+                }
+                if episode not in self.reinforcement_episodes:
+                    self.reinforcement_episodes.append(episode)
+            
+            # Keep only recent episodes for memory efficiency
+            if len(self.reinforcement_episodes) > 100:
+                self.reinforcement_episodes = self.reinforcement_episodes[-100:]
+            
+            # Load supervised training sets
+            supervised_sets = self.db.get_supervised_training_sets()
+            if supervised_sets:
+                self.supervised_training_sets = supervised_sets
+            
+            # Load learned patterns
+            patterns = self.db.get_pattern_learning()
+            if patterns:
+                # Update accuracy boosters with database patterns
+                for key, pattern_data in patterns.items():
+                    if 'position_frequency' in key:
+                        pos = int(key.split('_')[-1]) if key.split('_')[-1].isdigit() else 0
+                        pos_key = f"pos_{pos}"
+                        if pos_key not in self.accuracy_boosters['position_frequency']:
+                            self.accuracy_boosters['position_frequency'][pos_key] = {}
+                        self.accuracy_boosters['position_frequency'][pos_key].update(
+                            pattern_data['pattern_data'])
+            
+            print(f"Synced with database: {len(db_sequences)} sequences, {len(validation_results)} validations")
+            
+        except Exception as e:
+            print(f"Error syncing with database: {e}")
+    
+    def save_training_data_to_db(self, sequences, source='manual'):
+        """Save training data to database"""
+        if not self.continuous_learning_enabled:
+            return 0
+        
+        try:
+            return self.db.add_training_sequences(sequences, source)
+        except Exception as e:
+            print(f"Error saving training data: {e}")
+            return 0
+    
+    def auto_create_supervised_sets(self):
+        """Automatically create supervised training sets from database data"""
+        if not self.continuous_learning_enabled:
+            return 0
+        
+        try:
+            # Get all training sequences from database
+            sequences = self.db.get_all_training_sequences()
+            if len(sequences) >= 10:
+                # Create supervised training sets
+                sets_created = self.create_supervised_training_sets(sequences, 35)
+                
+                # Save to database
+                if self.supervised_training_sets:
+                    self.db.save_supervised_training_sets(self.supervised_training_sets)
+                
+                return sets_created
+            return 0
+        except Exception as e:
+            print(f"Error auto-creating supervised sets: {e}")
+            return 0
+    
+    def continuous_learning_retrain(self):
+        """Perform continuous learning retraining based on database insights"""
+        if not self.continuous_learning_enabled:
+            return None
+        
+        try:
+            # Get learning insights from database
+            insights = self.db.get_learning_insights()
+            
+            if insights.get('status') in ['no_data', 'error']:
+                return None
+            
+            if not insights.get('learning_ready'):
+                return {'message': 'Not enough validation data for retraining'}
+            
+            # Use database data for training
+            sequences = self.db.get_all_training_sequences()
+            if not sequences or len(sequences) < 10:
+                return {'message': 'Insufficient training data in database'}
+            
+            # Get successful patterns from validation results
+            successful_patterns = insights.get('successful_patterns', [])
+            
+            # Enhanced training data with successful patterns
+            enhanced_sequences = sequences.copy()
+            if successful_patterns:
+                # Add successful patterns as additional training data
+                enhanced_sequences.extend(successful_patterns[-20:])  # Add last 20 successful patterns
+            
+            # Retrain model with enhanced data
+            results = self.train(enhanced_sequences, 
+                               model_type=self.model_type or 'Neural Network',
+                               hidden_layer_sizes=(500, 400, 300),
+                               max_iter=3000)
+            
+            # Save performance to database
+            self.db.save_model_performance(
+                model_version=self.model_version,
+                training_size=len(enhanced_sequences),
+                test_score=results.get('test_score', 0),
+                mae=results.get('mae', 0),
+                accuracy_improvement=insights.get('recent_accuracy', 0) - insights.get('avg_accuracy', 0),
+                retraining_cycles=self.retraining_cycles,
+                metadata={
+                    'insights': insights,
+                    'successful_patterns_used': len(successful_patterns),
+                    'continuous_learning': True
+                }
+            )
+            
+            # Update pattern learning in database
+            self._save_pattern_learning_to_db()
+            
+            return {
+                **results,
+                'continuous_learning_info': {
+                    'insights': insights,
+                    'enhanced_data_size': len(enhanced_sequences),
+                    'original_data_size': len(sequences),
+                    'patterns_used': len(successful_patterns)
+                }
+            }
+            
+        except Exception as e:
+            print(f"Error in continuous learning retrain: {e}")
+            return {'error': str(e)}
+    
+    def _save_pattern_learning_to_db(self):
+        """Save learned patterns to database"""
+        if not self.continuous_learning_enabled:
+            return
+        
+        try:
+            # Save position frequency patterns
+            for pos_key, freq_data in self.accuracy_boosters['position_frequency'].items():
+                position = int(pos_key.split('_')[1]) if '_' in pos_key else 0
+                self.db.update_pattern_learning(
+                    pattern_type='position_frequency',
+                    position=position,
+                    pattern_data=freq_data,
+                    success_weight=sum(freq_data.values()) / len(freq_data) if freq_data else 0
+                )
+            
+            # Save sequence patterns
+            if self.accuracy_boosters['sequence_patterns']:
+                self.db.update_pattern_learning(
+                    pattern_type='sequence_patterns',
+                    position=0,
+                    pattern_data=dict(list(self.accuracy_boosters['sequence_patterns'].items())[:50]),  # Top 50 patterns
+                    success_weight=len(self.accuracy_boosters['sequence_patterns'])
+                )
+            
+            # Save number relationships
+            if self.accuracy_boosters['number_relationships']:
+                relationships_data = {}
+                for pair, weight in list(self.accuracy_boosters['number_relationships'].items())[:100]:
+                    relationships_data[f"{pair[0]}-{pair[1]}"] = weight
+                
+                self.db.update_pattern_learning(
+                    pattern_type='number_relationships',
+                    position=0,
+                    pattern_data=relationships_data,
+                    success_weight=len(relationships_data)
+                )
+            
+        except Exception as e:
+            print(f"Error saving pattern learning to database: {e}")
+    
+    def get_database_stats(self):
+        """Get database statistics for monitoring"""
+        if not self.continuous_learning_enabled:
+            return {'status': 'disabled'}
+        
+        try:
+            return self.db.get_database_stats()
+        except Exception as e:
+            return {'error': str(e)}
+    
+    def save_prediction_to_db(self, predicted_sequence, confidence_scores=None, overall_confidence=None):
+        """Save prediction to database"""
+        if not self.continuous_learning_enabled:
+            return None
+        
+        try:
+            return self.db.save_prediction(
+                predicted_sequence, confidence_scores, overall_confidence, self.model_version)
+        except Exception as e:
+            print(f"Error saving prediction to database: {e}")
+            return None

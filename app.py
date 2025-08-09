@@ -331,8 +331,15 @@ def main():
         st.session_state.data_handler = DataHandler()
     if 'model' not in st.session_state:
         st.session_state.model = SequencePredictor()
+        # Sync with database on initialization
+        st.session_state.model.sync_with_database()
     if 'training_data' not in st.session_state:
-        st.session_state.training_data = []
+        # Load training data from database if available
+        if st.session_state.model.continuous_learning_enabled:
+            db_sequences = st.session_state.model.db.get_all_training_sequences()
+            st.session_state.training_data = db_sequences if db_sequences else []
+        else:
+            st.session_state.training_data = []
     if 'model_trained' not in st.session_state:
         st.session_state.model_trained = False
     if 'predictions' not in st.session_state:
@@ -361,6 +368,8 @@ def main():
         st.session_state.current_page = "Retraining Monitor"
     if st.sidebar.button("📈 Data Visualization", use_container_width=True):
         st.session_state.current_page = "Data Visualization"
+    if st.sidebar.button("🔄 Continuous Learning", use_container_width=True):
+        st.session_state.current_page = "Continuous Learning"
     
     # Initialize current page if not set
     if 'current_page' not in st.session_state:
@@ -386,6 +395,8 @@ def main():
         retraining_monitor_page()
     elif page == "Data Visualization":
         visualization_page()
+    elif page == "Continuous Learning":
+        continuous_learning_page()
 
 def data_entry_page():
     st.header("📝 Manual Data Entry")
@@ -438,7 +449,16 @@ def data_entry_page():
                         error_count += 1
             
             if added_count > 0:
-                st.success(f"✅ Added {added_count} sequences")
+                # Save to database if available
+                if st.session_state.model.continuous_learning_enabled:
+                    new_sequences = st.session_state.training_data[-added_count:]
+                    saved_count = st.session_state.model.save_training_data_to_db(new_sequences, 'manual_entry')
+                    st.success(f"✅ Added {added_count} sequences")
+                    if saved_count > 0:
+                        st.info(f"💾 Saved {saved_count} new sequences to database")
+                else:
+                    st.success(f"✅ Added {added_count} sequences")
+                    
             if error_count > 0:
                 st.warning(f"⚠️ Failed to add {error_count} sequences (invalid format)")
             if added_count > 0:
@@ -470,7 +490,15 @@ def data_upload_page():
                 
                 if processed_data:
                     st.session_state.training_data.extend(processed_data)
-                    st.success(f"✅ Successfully added {len(processed_data)} sequences from CSV")
+                    
+                    # Save to database if available
+                    if st.session_state.model.continuous_learning_enabled:
+                        saved_count = st.session_state.model.save_training_data_to_db(processed_data, 'csv_upload')
+                        st.success(f"✅ Successfully added {len(processed_data)} sequences from CSV")
+                        if saved_count > 0:
+                            st.info(f"💾 Saved {saved_count} new sequences to database")
+                    else:
+                        st.success(f"✅ Successfully added {len(processed_data)} sequences from CSV")
                     st.rerun()
                 else:
                     st.error("❌ No valid sequences found in the CSV file")
@@ -2448,6 +2476,236 @@ def reinforcement_learning_page():
                 st.info("Good learning progress. Continue adding episodes to improve further.")
             else:
                 st.warning("Consider reviewing prediction strategies - recent rewards are low.")
+
+def continuous_learning_page():
+    st.header("🔄 Continuous Learning Dashboard")
+    
+    st.write("Monitor and manage the continuous learning system that improves predictions using database insights")
+    
+    # Database status
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.subheader("💾 Database Status")
+        if st.session_state.model.continuous_learning_enabled:
+            st.success("✅ Database Connected")
+            stats = st.session_state.model.get_database_stats()
+            
+            if 'error' not in stats:
+                st.write("**Database Statistics:**")
+                st.write(f"- Training sequences: {stats.get('training_sequences', 0)}")
+                st.write(f"- Predictions: {stats.get('predictions', 0)}")
+                st.write(f"- Validations: {stats.get('validations', 0)}")
+                st.write(f"- Supervised sets: {stats.get('supervised_sets', 0)}")
+                st.write(f"- Performance records: {stats.get('performance_records', 0)}")
+                st.write(f"- Learned patterns: {stats.get('learned_patterns', 0)}")
+            else:
+                st.error(f"Database error: {stats['error']}")
+        else:
+            st.error("❌ Database Not Connected")
+    
+    with col2:
+        st.subheader("📊 Learning Status")
+        if st.session_state.model.continuous_learning_enabled:
+            insights = st.session_state.model.db.get_learning_insights()
+            
+            if insights.get('status') == 'no_data':
+                st.info("📈 No validation data yet - Add some predictions and validate them to start learning")
+            elif insights.get('status') == 'error':
+                st.error("❌ Error getting learning insights")
+            else:
+                st.write("**Learning Insights:**")
+                st.write(f"- Total validations: {insights.get('total_validations', 0)}")
+                st.write(f"- Average accuracy: {insights.get('avg_accuracy', 0):.1f}%")
+                st.write(f"- Average reward: {insights.get('avg_reward', 0):.2f}")
+                st.write(f"- Recent accuracy: {insights.get('recent_accuracy', 0):.1f}%")
+                st.write(f"- Trend: {insights.get('improvement_trend', 'unknown')}")
+                
+                if insights.get('learning_ready'):
+                    st.success("🎓 Ready for continuous learning!")
+                else:
+                    st.warning("⏳ Need more validation data")
+        else:
+            st.info("Database connection required for learning insights")
+    
+    st.markdown("---")
+    
+    # Continuous learning controls
+    st.subheader("🤖 Continuous Learning Controls")
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        if st.button("🔄 Sync with Database", help="Load latest data from database"):
+            with st.spinner("Syncing with database..."):
+                st.session_state.model.sync_with_database()
+                st.success("✅ Database sync completed")
+                st.rerun()
+    
+    with col2:
+        if st.button("🎓 Auto-Create Supervised Sets", help="Create training sets from database data"):
+            if st.session_state.model.continuous_learning_enabled:
+                with st.spinner("Creating supervised training sets..."):
+                    sets_created = st.session_state.model.auto_create_supervised_sets()
+                    if sets_created > 0:
+                        st.success(f"✅ Created {sets_created} supervised training sets")
+                    else:
+                        st.warning("⚠️ Need at least 10 training sequences to create sets")
+                st.rerun()
+            else:
+                st.error("Database connection required")
+    
+    with col3:
+        if st.button("🧠 Continuous Retrain", help="Retrain model with database insights"):
+            if st.session_state.model.continuous_learning_enabled:
+                with st.spinner("Performing continuous learning retraining..."):
+                    results = st.session_state.model.continuous_learning_retrain()
+                    
+                    if results is None:
+                        st.warning("⚠️ No learning insights available for retraining")
+                    elif 'error' in results:
+                        st.error(f"❌ Retraining error: {results['error']}")
+                    elif 'message' in results:
+                        st.warning(f"⚠️ {results['message']}")
+                    else:
+                        st.success("✅ Continuous learning retraining completed!")
+                        
+                        # Display results
+                        if 'continuous_learning_info' in results:
+                            info = results['continuous_learning_info']
+                            st.write("**Retraining Results:**")
+                            st.write(f"- Enhanced data size: {info.get('enhanced_data_size', 0)}")
+                            st.write(f"- Original data size: {info.get('original_data_size', 0)}")
+                            st.write(f"- Successful patterns used: {info.get('patterns_used', 0)}")
+                            st.write(f"- Test score: {results.get('test_score', 0):.4f}")
+                            st.write(f"- MAE: {results.get('mae', 0):.4f}")
+                        
+                        st.session_state.model_trained = True
+                st.rerun()
+            else:
+                st.error("Database connection required")
+    
+    # Model performance history
+    if st.session_state.model.continuous_learning_enabled:
+        st.subheader("📈 Model Performance History")
+        
+        performance_history = st.session_state.model.db.get_model_performance_history(20)
+        
+        if performance_history:
+            # Create performance dataframe
+            df = pd.DataFrame(performance_history)
+            
+            # Display charts
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                st.write("**Test Score Over Time**")
+                fig = px.line(df, x='created_at', y='test_score', 
+                             title='Model Test Score Evolution')
+                st.plotly_chart(fig, use_container_width=True)
+            
+            with col2:
+                st.write("**Mean Absolute Error Over Time**")
+                fig = px.line(df, x='created_at', y='mae', 
+                             title='Model MAE Evolution')
+                st.plotly_chart(fig, use_container_width=True)
+            
+            # Display recent performance table
+            st.write("**Recent Performance Records**")
+            display_df = df[['model_version', 'training_data_size', 'test_score', 'mae', 
+                           'accuracy_improvement', 'retraining_cycles', 'created_at']].head(10)
+            st.dataframe(display_df)
+        else:
+            st.info("📊 No performance history available yet")
+    
+    st.markdown("---")
+    
+    # Learned patterns visualization
+    if st.session_state.model.continuous_learning_enabled:
+        st.subheader("🔍 Learned Patterns")
+        
+        patterns = st.session_state.model.db.get_pattern_learning()
+        
+        if patterns:
+            tabs = st.tabs(["Position Frequency", "Sequence Patterns", "Number Relationships"])
+            
+            with tabs[0]:
+                st.write("**Numbers most frequently appearing at each position:**")
+                position_patterns = {k: v for k, v in patterns.items() if 'position_frequency' in k}
+                
+                if position_patterns:
+                    for pattern_key, pattern_info in position_patterns.items():
+                        pos = pattern_key.split('_')[-1]
+                        st.write(f"Position {pos}:")
+                        pattern_data = pattern_info['pattern_data']
+                        if pattern_data:
+                            sorted_freq = sorted(pattern_data.items(), key=lambda x: x[1], reverse=True)[:10]
+                            for num, freq in sorted_freq:
+                                st.write(f"  - Number {num}: {freq} times")
+                else:
+                    st.info("No position frequency patterns learned yet")
+            
+            with tabs[1]:
+                st.write("**Common sequence patterns discovered:**")
+                seq_patterns = patterns.get('sequence_patterns')
+                if seq_patterns:
+                    pattern_data = seq_patterns['pattern_data']
+                    if pattern_data:
+                        st.write(f"Found {len(pattern_data)} sequence patterns")
+                        # Show top patterns
+                        sorted_patterns = sorted(pattern_data.items(), key=lambda x: x[1], reverse=True)[:10]
+                        for pattern, weight in sorted_patterns:
+                            st.write(f"  - Pattern: {pattern} (Weight: {weight:.2f})")
+                    else:
+                        st.info("No sequence patterns discovered yet")
+                else:
+                    st.info("No sequence patterns learned yet")
+            
+            with tabs[2]:
+                st.write("**Number relationship patterns:**")
+                rel_patterns = patterns.get('number_relationships')
+                if rel_patterns:
+                    pattern_data = rel_patterns['pattern_data']
+                    if pattern_data:
+                        st.write(f"Found {len(pattern_data)} number relationships")
+                        # Show top relationships
+                        sorted_rels = sorted(pattern_data.items(), key=lambda x: x[1], reverse=True)[:10]
+                        for relationship, weight in sorted_rels:
+                            st.write(f"  - Relationship: {relationship} (Weight: {weight:.2f})")
+                    else:
+                        st.info("No number relationships discovered yet")
+                else:
+                    st.info("No number relationships learned yet")
+        else:
+            st.info("🔍 No patterns learned yet - Train the model and add validation results to discover patterns")
+    
+    # Learning recommendations
+    st.subheader("💡 Learning Recommendations")
+    
+    recommendations = []
+    
+    if not st.session_state.model.continuous_learning_enabled:
+        recommendations.append("🔗 Enable database connection for continuous learning")
+    else:
+        stats = st.session_state.model.get_database_stats()
+        
+        if stats.get('training_sequences', 0) < 20:
+            recommendations.append("📊 Add more training data (aim for at least 20 sequences)")
+        
+        if stats.get('validations', 0) < 5:
+            recommendations.append("✅ Add more validation results by testing predictions")
+        
+        if stats.get('supervised_sets', 0) == 0:
+            recommendations.append("🎓 Create supervised training sets from your data")
+        
+        if stats.get('performance_records', 0) == 0:
+            recommendations.append("🧠 Perform continuous retraining to track improvements")
+    
+    if recommendations:
+        for rec in recommendations:
+            st.write(f"- {rec}")
+    else:
+        st.success("🎉 All systems operational! Your continuous learning setup is working well.")
 
 if __name__ == "__main__":
     main()
