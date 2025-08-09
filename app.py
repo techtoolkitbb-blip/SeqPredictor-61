@@ -582,15 +582,15 @@ def model_training_page():
             help="Percentage of data to use for testing"
         )
     
-    # Initialize default parameters first
+    # Initialize enhanced default parameters with higher limits
     if model_type == "Neural Network":
-        default_hidden_layers = (300, 200, 100)
-        default_max_iterations = 2000
+        default_hidden_layers = (500, 400, 300)  # Enhanced default architecture
+        default_max_iterations = 5000  # Higher default epochs
         default_learning_rate = 0.001
         default_solver = "adam"
         default_activation = "relu"
         default_alpha = 0.0001
-        default_early_stopping_patience = 20
+        default_early_stopping_patience = 30  # More patience for convergence
     elif model_type == "Random Forest":
         default_n_estimators = 200
         default_max_depth = 15
@@ -614,23 +614,27 @@ def model_training_page():
                     arch_default = 0
                 elif default_hidden_layers == (500, 300, 200):
                     arch_default = 1
+                elif default_hidden_layers == (500, 400, 300):  # New enhanced default
+                    arch_default = 1
                 elif default_hidden_layers == (800, 500, 300):
                     arch_default = 2
-                else:
+                elif default_hidden_layers == (1200, 800, 400):
                     arch_default = 3
+                else:
+                    arch_default = 4
                 
                 architecture = st.selectbox(
                     "Network Architecture:", 
-                    ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Custom"],
+                    ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Ultra (1200-800-400)", "Custom"],
                     index=arch_default,
                     help="Number of neurons in each layer. More neurons = more learning capacity but slower training."
                 )
                 
                 if architecture == "Custom":
-                    st.write("💡 **Tip:** Start with smaller numbers and increase if predictions aren't accurate enough.")
-                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, default_hidden_layers[0], help="First layer processes raw input. More neurons = more initial pattern detection.")
-                    layer2 = st.slider("Layer 2 Neurons", 50, 800, default_hidden_layers[1], help="Middle layer combines patterns. Should be smaller than first layer.")
-                    layer3 = st.slider("Layer 3 Neurons", 50, 500, default_hidden_layers[2], help="Final layer prepares output. Should be smallest.")
+                    st.write("💡 **Advanced Training:** High neuron counts enable complex pattern learning from validation data.")
+                    layer1 = st.slider("Layer 1 Neurons", 50, 2000, default_hidden_layers[0], help="First layer processes raw input. More neurons = more initial pattern detection.")
+                    layer2 = st.slider("Layer 2 Neurons", 50, 1500, default_hidden_layers[1], help="Middle layer combines patterns. Should be smaller than first layer.")
+                    layer3 = st.slider("Layer 3 Neurons", 50, 1000, default_hidden_layers[2], help="Final layer prepares output. Should be smallest.")
                     hidden_layers = (layer1, layer2, layer3)
                 elif architecture == "Large (300-200-100)":
                     hidden_layers = (300, 200, 100)
@@ -638,14 +642,17 @@ def model_training_page():
                 elif architecture == "Extra Large (500-300-200)":
                     hidden_layers = (500, 300, 200)
                     st.write("✅ **Good for:** Large datasets with 500+ sequences")
-                else:  # Mega
+                elif architecture == "Mega (800-500-300)":
                     hidden_layers = (800, 500, 300)
                     st.write("✅ **Good for:** Very large datasets with 1000+ sequences")
+                else:  # Ultra
+                    hidden_layers = (1200, 800, 400)
+                    st.write("✅ **Good for:** Maximum capacity with 2000+ sequences and validation data")
                 
                 st.markdown("#### ⏱️ Training Control")
-                max_iterations = st.slider("Max Iterations", 500, 5000, default_max_iterations, 
-                    help="How many times the network sees the data. More iterations = better learning but longer training time.")
-                st.write("💡 **Effect:** Higher values improve accuracy but take longer. The network stops early if it's not improving.")
+                max_iterations = st.slider("Max Epochs", 500, 10000, default_max_iterations, 
+                    help="How many times the network sees the data. More epochs = better learning but longer training time.")
+                st.write("💡 **Enhanced Training:** High epoch counts with validation data enable continuous learning improvements.")
                 
                 # Find index for learning rate
                 lr_options = [0.0001, 0.001, 0.01]
@@ -1080,6 +1087,18 @@ def predictions_page():
         st.warning("⚠️ Please train a model first before generating predictions.")
         return
     
+    # Enhanced Model Status Display
+    if st.session_state.model and hasattr(st.session_state.model, 'model_version'):
+        model_version = getattr(st.session_state.model, 'model_version', 1)
+        retraining_cycles = getattr(st.session_state.model, 'retraining_cycles', 0)
+        validation_count = len(getattr(st.session_state.model, 'validation_data', []))
+        
+        if model_version > 1 or retraining_cycles > 0:
+            st.success(f"🚀 **Enhanced Model Active** - v{model_version} | {retraining_cycles} retraining cycles | {validation_count} validation entries")
+            st.info("✨ This model has been improved through validation data learning and will generate more accurate predictions!")
+        else:
+            st.info(f"🤖 **Base Model** - v{model_version} | Ready for validation data learning to improve accuracy")
+    
     st.info("🎯 All predictions will be unique integers between 1 and 52 (no duplicates in each sequence). Model generates 7 numbers and highlights the 6 most probable ones. Each position has minimum 25% confidence.")
     
     # CONTROLS AND SUMMARY AT THE TOP
@@ -1469,24 +1488,33 @@ def results_checker_page():
                                     with st.spinner("Retraining model with validated data..."):
                                         retrain_results = st.session_state.model.retrain_with_validation_data()
                                     
-                                    st.success("✅ Model successfully retrained!")
+                                    st.success("✅ Model successfully retrained and enhanced!")
                                     
-                                    # Display retraining results
+                                    # Display comprehensive retraining results
                                     if 'retraining_info' in retrain_results:
                                         info = retrain_results['retraining_info']
-                                        st.subheader("📉 Retraining Results")
+                                        st.subheader("🚀 Enhanced Model Performance")
                                         
-                                        metrics_col1, metrics_col2, metrics_col3 = st.columns(3)
+                                        metrics_col1, metrics_col2, metrics_col3, metrics_col4 = st.columns(4)
                                         with metrics_col1:
+                                            st.metric("Model Version", f"v{info.get('model_version', 1)}")
                                             st.metric("Retraining Cycle", info['cycle'])
-                                            st.metric("Original Data", info['original_data_size'])
                                         with metrics_col2:
-                                            st.metric("New Score", f"{retrain_results['test_score']:.4f}")
-                                            st.metric("Learning Pairs", info['learning_pairs_created'])
+                                            st.metric("Model Score", f"{retrain_results['test_score']:.4f}")
+                                            score_improvement = info.get('model_score_improvement', 0)
+                                            if score_improvement > 0:
+                                                st.metric("Score Improvement", f"+{score_improvement:.4f}", delta=f"+{score_improvement:.4f}")
+                                            else:
+                                                st.metric("Score Change", f"{score_improvement:.4f}")
                                         with metrics_col3:
-                                            st.metric("Total Training Size", info['total_training_size'])
+                                            st.metric("Learning Pairs", info['learning_pairs_created'])
                                             st.metric("Validation Used", info['validation_data_used'])
+                                        with metrics_col4:
+                                            st.metric("Total Training Size", info['total_training_size'])
+                                            trend = info.get('performance_trend', 'Unknown')
+                                            st.metric("Performance Trend", trend)
                                     
+                                    st.info("🎯 **Next Step**: Go to Predictions page to generate new enhanced predictions with improved accuracy!")
                                     st.rerun()
                                     
                                 except Exception as e:

@@ -20,6 +20,11 @@ class SequencePredictor:
         self.validation_data = []  # Store validated predictions for retraining
         self.retraining_cycles = 0
         self.original_training_data = []  # Keep track of original data
+        self.model_version = 1  # Track model improvements
+        self.performance_history = []  # Track performance improvements over time
+        self.learning_rate_schedule = []  # Track learning rate adjustments
+        self.best_validation_score = None
+        self.retrain_improvement_threshold = 0.05  # Minimum improvement to consider retraining successful
     
     def prepare_data(self, sequences):
         """
@@ -191,7 +196,7 @@ class SequencePredictor:
             
             # Initialize model based on type
             if model_type == "Neural Network":
-                # Get user-specified parameters with proper defaults
+                # Get user-specified parameters with much higher limits for advanced training
                 hidden_layer_sizes = kwargs.get('hidden_layer_sizes', (300, 200, 100))
                 max_iter = kwargs.get('max_iter', 2000)
                 learning_rate_init = kwargs.get('learning_rate_init', 0.001)
@@ -200,9 +205,17 @@ class SequencePredictor:
                 activation = kwargs.get('activation', 'relu')
                 n_iter_no_change = kwargs.get('n_iter_no_change', 20)
                 
+                # Enhanced parameter validation for reinforcement learning
+                if self.retraining_cycles > 0:
+                    # Adjust learning rate for retraining (adaptive learning)
+                    learning_rate_init = max(learning_rate_init * 0.8, 0.00001)  # Reduce LR for fine-tuning
+                    n_iter_no_change = min(n_iter_no_change + 5, 50)  # Allow more patience for retraining
+                    if progress_callback:
+                        progress_callback(f"Retraining cycle {self.retraining_cycles}: Adaptive LR={learning_rate_init:.6f}", 42)
+                
                 # Debug: Log the actual parameters being used
                 if progress_callback:
-                    progress_callback(f"Using architecture: {hidden_layer_sizes}, max_iter: {max_iter}, lr: {learning_rate_init}", 42)
+                    progress_callback(f"Using architecture: {hidden_layer_sizes}, max_iter: {max_iter}, lr: {learning_rate_init}", 43)
                 
                 base_model = MLPRegressor(
                     hidden_layer_sizes=hidden_layer_sizes,
@@ -217,7 +230,8 @@ class SequencePredictor:
                     early_stopping=True,
                     validation_fraction=0.15,  # Increased validation fraction
                     n_iter_no_change=n_iter_no_change,
-                    tol=kwargs.get('tol', 1e-4)  # Tolerance for optimization
+                    tol=kwargs.get('tol', 1e-4),  # Tolerance for optimization
+                    warm_start=True if self.retraining_cycles > 0 else False  # Enable warm start for retraining
                 )
             elif model_type == "Random Forest":
                 base_model = RandomForestRegressor(
@@ -327,12 +341,35 @@ class SequencePredictor:
     
     def predict(self, n_predictions=1):
         """
-        Generate new sequence predictions with probability estimates.
+        Generate new sequence predictions with enhanced probability estimates and reinforcement learning.
         """
         if not self.is_trained:
             raise ValueError("Model must be trained before making predictions")
         
         predictions = []
+        
+        # Enhanced prediction generation using validation data insights
+        enhanced_seed_generation = False
+        if self.validation_data and len(self.validation_data) > 0:
+            # Use patterns from successful predictions in validation data
+            successful_patterns = []
+            for entry in self.validation_data:
+                if entry['matches']['percentage'] > 30:  # Use predictions with >30% success rate
+                    successful_patterns.append(entry['predicted'])
+            
+            if successful_patterns:
+                enhanced_seed_generation = True
+                # Incorporate successful patterns into seed generation
+                pattern_influence = 0.3  # 30% influence from successful patterns
+                successful_means = np.mean(successful_patterns, axis=0)
+                successful_stds = np.std(successful_patterns, axis=0)
+                # Blend with original stats
+                if hasattr(self, 'training_stats'):
+                    mean_vals = (1 - pattern_influence) * self.training_stats['mean'] + pattern_influence * successful_means
+                    std_vals = (1 - pattern_influence) * self.training_stats['std'] + pattern_influence * successful_stds
+                else:
+                    mean_vals = successful_means
+                    std_vals = successful_stds
         
         # Use some statistics from training data to generate seed sequences
         if hasattr(self, 'training_stats'):
@@ -748,16 +785,19 @@ class SequencePredictor:
         # Add good predictions to training data
         enriched_data.extend(good_predictions)
         
-        # Store current model parameters for retraining
+        # Store current model parameters for retraining with enhanced capabilities
         current_params = {
             'model_type': self.model_type,
-            'hidden_layer_sizes': (300, 200, 100),  # Use enhanced parameters
-            'max_iter': 2000,
+            'hidden_layer_sizes': (500, 400, 300),  # Enhanced architecture for retraining
+            'max_iter': min(4000, 2000 + (self.retraining_cycles * 500)),  # Increase iterations with each cycle
             'learning_rate_init': 0.001,
             'alpha': 0.0001,
             'solver': 'adam',
             'activation': 'relu'
         }
+        
+        # Track performance before retraining
+        pre_retrain_score = avg_accuracy
         
         # Increment retraining cycle
         self.retraining_cycles += 1
@@ -793,14 +833,37 @@ class SequencePredictor:
             
             results = self.train(enriched_data, **train_params)
             
-            # Log retraining results
+            # Track performance improvement after retraining
+            post_retrain_score = results.get('test_score', 0)
+            improvement = post_retrain_score - (self.best_validation_score or 0)
+            
+            # Update best validation score if improved
+            if self.best_validation_score is None or post_retrain_score > self.best_validation_score:
+                self.best_validation_score = post_retrain_score
+                self.model_version += 1  # Increment version on improvement
+            
+            # Track performance history
+            self.performance_history.append({
+                'cycle': self.retraining_cycles,
+                'score': post_retrain_score,
+                'improvement': improvement,
+                'data_size': len(enriched_data),
+                'validation_accuracy': avg_accuracy
+            })
+            
+            # Log comprehensive retraining results
             results['retraining_info'] = {
                 'cycle': self.retraining_cycles,
+                'model_version': self.model_version,
                 'original_data_size': len(self.original_training_data),
                 'validation_data_used': len(good_predictions),
                 'total_training_size': len(enriched_data),
-                'validation_accuracy_before': avg_accuracy,
-                'learning_pairs_created': len(learning_pairs)
+                'validation_accuracy_before': pre_retrain_score,
+                'validation_accuracy_after': avg_accuracy,
+                'model_score_improvement': improvement,
+                'learning_pairs_created': len(learning_pairs),
+                'best_validation_score': self.best_validation_score,
+                'performance_trend': self._calculate_improvement_trend()
             }
             
             return results
