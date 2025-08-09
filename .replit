@@ -18,20 +18,15 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Streamlit ML App"
+args = "Enhanced ML Streamlit App"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Enhanced ML Streamlit App"
-
-[[workflows.workflow]]
-name = "Streamlit ML App"
-author = "agent"
+args = "Static Web App"
 
 [[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "streamlit run app.py --server.port 5000"
-waitForPort = 5000
+task = "workflow.run"
+args = "Enhanced Web App"
 
 [[workflows.workflow]]
 name = "Enhanced ML Streamlit App"
@@ -41,6 +36,30 @@ author = "agent"
 task = "shell.exec"
 args = "streamlit run app.py --server.port 5000"
 waitForPort = 5000
+
+[[workflows.workflow]]
+name = "Static Web App"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd static && python -m http.server 5000"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "Enhanced Web App"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd static && python -m http.server 5000"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [[ports]]
 localPort = 5000
