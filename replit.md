@@ -20,13 +20,13 @@
 # Changelog
 
 ## 2025-08-08 Latest Updates
+- **Model Parameter Verification**: Added comprehensive parameter tracking system to verify custom training settings are applied correctly
+- **Enhanced Training Feedback**: Added debug logging during training to show exact parameters being used (architecture, iterations, learning rate)
+- **Parameter Comparison Display**: Training results now show both requested parameters and actual model parameters for verification
+- **Debug Information**: Added expandable debug section showing raw parameters received by the model
 - **Predictions Page Enhancement**: Completely reorganized UI with summary statistics and controls at top, detailed predictions at bottom
 - **Fixed Retraining Compatibility**: Resolved critical model retraining issues that prevented predictions after validation data integration
-- **Enhanced Individual Predictions Display**: Added expandable details, copy functionality, and comprehensive probability breakdowns
 - **Updated Results Checker**: Modified to handle new summary table format with Pos_1, Pos_2... Pos_7 columns and Avg_Confidence
-- **Improved Download Functionality**: Better data formatting and mobile-friendly export options for all prediction tables
-- **Summary Statistics Enhancement**: Added most occurring numbers, highest probability numbers, and average confidence calculations
-- **Cross-Format Compatibility**: Results checker now handles multiple CSV formats automatically (new, legacy, and alternative formats)
 
 ## 2025-08-07 Recent Updates
 - **Documentation Structure**: Added mandatory documentation maintenance instructions and changelog section
