@@ -582,6 +582,22 @@ def model_training_page():
             help="Percentage of data to use for testing"
         )
     
+    # Initialize default parameters first
+    if model_type == "Neural Network":
+        default_hidden_layers = (300, 200, 100)
+        default_max_iterations = 2000
+        default_learning_rate = 0.001
+        default_solver = "adam"
+        default_activation = "relu"
+        default_alpha = 0.0001
+        default_early_stopping_patience = 20
+    elif model_type == "Random Forest":
+        default_n_estimators = 200
+        default_max_depth = 15
+    else:  # SVR
+        default_kernel = "rbf"
+        default_C = 1.0
+
     # Advanced parameters with detailed explanations
     with st.expander("🧠 Advanced Parameters - Understanding How Each Setting Affects Predictions"):
         if model_type == "Neural Network":
@@ -593,17 +609,28 @@ def model_training_page():
                 st.markdown("#### 🏗️ Network Architecture")
                 st.write("**How it affects predictions:** Larger networks can learn more complex patterns but need more data and time to train.")
                 
+                # Determine default architecture selection based on current default_hidden_layers
+                if default_hidden_layers == (300, 200, 100):
+                    arch_default = 0
+                elif default_hidden_layers == (500, 300, 200):
+                    arch_default = 1
+                elif default_hidden_layers == (800, 500, 300):
+                    arch_default = 2
+                else:
+                    arch_default = 3
+                
                 architecture = st.selectbox(
                     "Network Architecture:", 
                     ["Large (300-200-100)", "Extra Large (500-300-200)", "Mega (800-500-300)", "Custom"],
+                    index=arch_default,
                     help="Number of neurons in each layer. More neurons = more learning capacity but slower training."
                 )
                 
                 if architecture == "Custom":
                     st.write("💡 **Tip:** Start with smaller numbers and increase if predictions aren't accurate enough.")
-                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, 300, help="First layer processes raw input. More neurons = more initial pattern detection.")
-                    layer2 = st.slider("Layer 2 Neurons", 50, 800, 200, help="Middle layer combines patterns. Should be smaller than first layer.")
-                    layer3 = st.slider("Layer 3 Neurons", 50, 500, 100, help="Final layer prepares output. Should be smallest.")
+                    layer1 = st.slider("Layer 1 Neurons", 50, 1000, default_hidden_layers[0], help="First layer processes raw input. More neurons = more initial pattern detection.")
+                    layer2 = st.slider("Layer 2 Neurons", 50, 800, default_hidden_layers[1], help="Middle layer combines patterns. Should be smaller than first layer.")
+                    layer3 = st.slider("Layer 3 Neurons", 50, 500, default_hidden_layers[2], help="Final layer prepares output. Should be smallest.")
                     hidden_layers = (layer1, layer2, layer3)
                 elif architecture == "Large (300-200-100)":
                     hidden_layers = (300, 200, 100)
@@ -616,11 +643,15 @@ def model_training_page():
                     st.write("✅ **Good for:** Very large datasets with 1000+ sequences")
                 
                 st.markdown("#### ⏱️ Training Control")
-                max_iterations = st.slider("Max Iterations", 500, 5000, 2000, 
+                max_iterations = st.slider("Max Iterations", 500, 5000, default_max_iterations, 
                     help="How many times the network sees the data. More iterations = better learning but longer training time.")
                 st.write("💡 **Effect:** Higher values improve accuracy but take longer. The network stops early if it's not improving.")
                 
-                learning_rate = st.selectbox("Learning Rate", [0.0001, 0.001, 0.01], index=1,
+                # Find index for learning rate
+                lr_options = [0.0001, 0.001, 0.01]
+                lr_index = lr_options.index(default_learning_rate) if default_learning_rate in lr_options else 1
+                
+                learning_rate = st.selectbox("Learning Rate", lr_options, index=lr_index,
                     help="How fast the network learns from mistakes.")
                 if learning_rate == 0.001:
                     st.write("✅ **Recommended:** Balanced learning speed")
@@ -631,7 +662,12 @@ def model_training_page():
             
             with col2:
                 st.markdown("#### 🎯 Learning Strategy")
-                solver = st.selectbox("Optimizer", ["adam", "lbfgs", "sgd"], index=0,
+                
+                # Find index for solver
+                solver_options = ["adam", "lbfgs", "sgd"]
+                solver_index = solver_options.index(default_solver) if default_solver in solver_options else 0
+                
+                solver = st.selectbox("Optimizer", solver_options, index=solver_index,
                     help="Algorithm used to adjust the network during learning.")
                 if solver == "adam":
                     st.write("✅ **Best choice:** Adapts learning speed automatically, works well for most cases")
@@ -640,7 +676,11 @@ def model_training_page():
                 else:
                     st.write("⚡ **Basic option:** Simple but requires careful tuning")
                 
-                activation = st.selectbox("Activation Function", ["relu", "tanh", "logistic"], index=0,
+                # Find index for activation
+                activation_options = ["relu", "tanh", "logistic"]
+                activation_index = activation_options.index(default_activation) if default_activation in activation_options else 0
+                
+                activation = st.selectbox("Activation Function", activation_options, index=activation_index,
                     help="How neurons process information.")
                 if activation == "relu":
                     st.write("✅ **Recommended:** Fast and effective for most patterns")
@@ -650,7 +690,12 @@ def model_training_page():
                     st.write("📊 **Classic:** Smooth but can be slow to learn")
                 
                 st.markdown("#### 🛡️ Overfitting Prevention")
-                alpha = st.selectbox("L2 Regularization", [0.00001, 0.0001, 0.001], index=1,
+                
+                # Find index for alpha
+                alpha_options = [0.00001, 0.0001, 0.001]
+                alpha_index = alpha_options.index(default_alpha) if default_alpha in alpha_options else 1
+                
+                alpha = st.selectbox("L2 Regularization", alpha_options, index=alpha_index,
                     help="Prevents the model from memorizing training data instead of learning patterns.")
                 if alpha == 0.0001:
                     st.write("✅ **Balanced:** Good prevention without restricting learning")
@@ -659,7 +704,7 @@ def model_training_page():
                 else:
                     st.write("🛡️ **Strong:** Heavy restriction, simpler patterns only")
                 
-                early_stopping_patience = st.slider("Early Stopping Patience", 10, 500, 20,
+                early_stopping_patience = st.slider("Early Stopping Patience", 10, 500, default_early_stopping_patience,
                     help="How many iterations to wait without improvement before stopping.")
                 st.write("💡 **Effect:** Lower values stop training sooner, higher values allow more time to find better patterns.")
                 
@@ -669,7 +714,7 @@ def model_training_page():
             
             col1, col2 = st.columns(2)
             with col1:
-                n_estimators = st.slider("Number of Trees", 10, 500, 200,
+                n_estimators = st.slider("Number of Trees", 10, 500, default_n_estimators,
                     help="How many decision trees to create. More trees = more stable predictions.")
                 st.write("💡 **Effect:** More trees improve accuracy and stability but increase training time.")
                 if n_estimators < 100:
@@ -680,7 +725,7 @@ def model_training_page():
                     st.success("✅ Good balance of accuracy and speed")
             
             with col2:
-                max_depth = st.slider("Max Depth", 3, 30, 15,
+                max_depth = st.slider("Max Depth", 3, 30, default_max_depth,
                     help="How deep each tree can grow. Deeper trees can learn more complex patterns.")
                 st.write("💡 **Effect:** Deeper trees learn more details but might memorize training data.")
                 if max_depth < 10:
@@ -696,7 +741,11 @@ def model_training_page():
             
             col1, col2 = st.columns(2)
             with col1:
-                kernel = st.selectbox("Kernel", ["rbf", "linear", "poly"],
+                # Find index for kernel
+                kernel_options = ["rbf", "linear", "poly"]
+                kernel_index = kernel_options.index(default_kernel) if default_kernel in kernel_options else 0
+                
+                kernel = st.selectbox("Kernel", kernel_options, index=kernel_index,
                     help="Shape of the pattern SVR looks for in your data.")
                 if kernel == "rbf":
                     st.write("✅ **Recommended:** Finds curved, non-linear patterns (most lottery data)")
@@ -706,7 +755,7 @@ def model_training_page():
                     st.write("🌊 **Complex:** Finds polynomial curve patterns")
             
             with col2:
-                C = st.slider("Regularization (C)", 0.1, 10.0, 1.0,
+                C = st.slider("Regularization (C)", 0.1, 10.0, default_C,
                     help="How strictly to fit the training data.")
                 st.write("💡 **Effect:** Higher C fits training data more closely, lower C creates smoother predictions.")
                 if C < 1.0:
@@ -715,22 +764,33 @@ def model_training_page():
                     st.warning("⚠️ Aggressive - might memorize training data")
                 else:
                     st.success("✅ Balanced approach")
-    
-    # Set default parameters outside expander to ensure they're always defined
+
+    # Ensure all parameters are defined outside the expander (fallback to defaults if not set)
     if model_type == "Neural Network":
-        hidden_layers = (300, 200, 100)
-        max_iterations = 2000
-        learning_rate = 0.001
-        solver = "adam"
-        activation = "relu"
-        alpha = 0.0001
-        early_stopping_patience = 20
+        if 'hidden_layers' not in locals():
+            hidden_layers = default_hidden_layers
+        if 'max_iterations' not in locals():
+            max_iterations = default_max_iterations
+        if 'learning_rate' not in locals():
+            learning_rate = default_learning_rate
+        if 'solver' not in locals():
+            solver = default_solver
+        if 'activation' not in locals():
+            activation = default_activation
+        if 'alpha' not in locals():
+            alpha = default_alpha
+        if 'early_stopping_patience' not in locals():
+            early_stopping_patience = default_early_stopping_patience
     elif model_type == "Random Forest":
-        n_estimators = 200
-        max_depth = 15
+        if 'n_estimators' not in locals():
+            n_estimators = default_n_estimators
+        if 'max_depth' not in locals():
+            max_depth = default_max_depth
     else:  # SVR
-        kernel = "rbf"
-        C = 1.0
+        if 'kernel' not in locals():
+            kernel = default_kernel
+        if 'C' not in locals():
+            C = default_C
 
     if st.button("🚀 Train Model", type="primary"):
         # Create containers for progress and results
