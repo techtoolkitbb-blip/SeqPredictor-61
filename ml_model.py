@@ -25,6 +25,26 @@ class SequencePredictor:
         self.learning_rate_schedule = []  # Track learning rate adjustments
         self.best_validation_score = None
         self.retrain_improvement_threshold = 0.05  # Minimum improvement to consider retraining successful
+        
+        # Enhanced Supervised Learning Components
+        self.supervised_training_sets = []  # Store curated training sets for supervised learning
+        self.reinforcement_episodes = []  # Store RL episodes with rewards
+        self.pattern_memory = {}  # Store discovered patterns for improved accuracy
+        self.confidence_threshold = 0.7  # Minimum confidence for high-quality predictions
+        self.reward_system = {
+            'exact_match': 10.0,  # All 7 numbers match
+            'partial_match_6': 8.0,  # 6 numbers match
+            'partial_match_5': 5.0,  # 5 numbers match
+            'partial_match_4': 3.0,  # 4 numbers match
+            'partial_match_3': 1.0,  # 3 numbers match
+            'low_match': -0.5  # Less than 3 matches
+        }
+        self.accuracy_boosters = {
+            'position_frequency': {},  # Track frequency of numbers at specific positions
+            'sequence_patterns': {},  # Common sequence patterns
+            'number_relationships': {},  # Relationships between numbers
+            'temporal_patterns': []  # Time-based patterns if available
+        }
     
     def prepare_data(self, sequences):
         """
@@ -348,10 +368,49 @@ class SequencePredictor:
         
         predictions = []
         
-        # Enhanced prediction generation using validation data insights
+        # Enhanced prediction using supervised learning and reinforcement learning insights
         enhanced_seed_generation = False
-        if self.validation_data and len(self.validation_data) > 0:
-            # Use patterns from successful predictions in validation data
+        mean_vals = None
+        std_vals = None
+        
+        # Primary: Use reinforcement learning patterns if available
+        if self.reinforcement_episodes:
+            successful_rl_episodes = [ep for ep in self.reinforcement_episodes if ep['reward'] > 1.0]
+            if successful_rl_episodes:
+                successful_sequences = [ep['predicted_sequence'] for ep in successful_rl_episodes]
+                rl_means = np.mean(successful_sequences, axis=0)
+                rl_stds = np.std(successful_sequences, axis=0)
+                
+                # Weight recent episodes more heavily
+                recent_episodes = successful_rl_episodes[-20:]  # Last 20 successful episodes
+                if len(recent_episodes) >= 5:
+                    recent_sequences = [ep['predicted_sequence'] for ep in recent_episodes]
+                    recent_means = np.mean(recent_sequences, axis=0)
+                    recent_stds = np.std(recent_sequences, axis=0)
+                    
+                    # Blend recent and all successful RL data
+                    mean_vals = 0.7 * recent_means + 0.3 * rl_means
+                    std_vals = 0.7 * recent_stds + 0.3 * rl_stds
+                    enhanced_seed_generation = True
+        
+        # Secondary: Use supervised learning training sets if available
+        if not enhanced_seed_generation and self.supervised_training_sets:
+            # Use high-quality supervised training sets
+            high_quality_sets = [s for s in self.supervised_training_sets if s['quality_score'] > 0.6]
+            if high_quality_sets:
+                all_targets = []
+                for training_set in high_quality_sets[:10]:  # Use top 10 sets
+                    all_targets.extend(training_set['target_sequences'])
+                
+                if all_targets:
+                    supervised_means = np.mean(all_targets, axis=0)
+                    supervised_stds = np.std(all_targets, axis=0)
+                    mean_vals = supervised_means
+                    std_vals = supervised_stds
+                    enhanced_seed_generation = True
+        
+        # Tertiary: Use validation data patterns if available
+        if not enhanced_seed_generation and self.validation_data:
             successful_patterns = []
             for entry in self.validation_data:
                 if entry['matches']['percentage'] > 30:  # Use predictions with >30% success rate
@@ -371,14 +430,31 @@ class SequencePredictor:
                     mean_vals = successful_means
                     std_vals = successful_stds
         
-        # Use some statistics from training data to generate seed sequences
-        if hasattr(self, 'training_stats'):
-            mean_vals = self.training_stats['mean']
-            std_vals = self.training_stats['std']
-        else:
-            # Default values if no training stats available (range 1-52)
-            mean_vals = np.array([15, 20, 25, 30, 35, 40, 50])
-            std_vals = np.array([10, 10, 10, 10, 10, 10, 10])
+        # Fallback: Use training statistics or defaults
+        if not enhanced_seed_generation:
+            if hasattr(self, 'training_stats'):
+                mean_vals = self.training_stats['mean']
+                std_vals = self.training_stats['std']
+            else:
+                # Default values if no training stats available (range 1-52)
+                mean_vals = np.array([15, 20, 25, 30, 35, 40, 50])
+                std_vals = np.array([10, 10, 10, 10, 10, 10, 10])
+        
+        # Enhance prediction using pattern memory from accuracy boosters
+        if hasattr(self, 'accuracy_boosters') and self.accuracy_boosters['position_frequency']:
+            # Bias seed generation toward frequently successful positions
+            for pos in range(7):
+                pos_key = f"pos_{pos}"
+                if pos_key in self.accuracy_boosters['position_frequency']:
+                    pos_freq = self.accuracy_boosters['position_frequency'][pos_key]
+                    if pos_freq:
+                        # Get most successful numbers at this position
+                        best_numbers = sorted(pos_freq.items(), key=lambda x: x[1], reverse=True)[:5]
+                        if best_numbers:
+                            # Slightly bias toward successful numbers
+                            successful_nums = [num for num, _ in best_numbers]
+                            bias_value = np.mean(successful_nums)
+                            mean_vals[pos] = 0.8 * mean_vals[pos] + 0.2 * bias_value
         
         for _ in range(n_predictions):
             # Generate multiple seed sequences to estimate variance
@@ -886,7 +962,9 @@ class SequencePredictor:
             'training_history': self.training_history,
             'retraining_cycles': self.retraining_cycles,
             'original_data_size': len(self.original_training_data) if self.original_training_data else 0,
-            'validation_data_size': len(self.validation_data)
+            'validation_data_size': len(self.validation_data),
+            'supervised_sets_count': len(self.supervised_training_sets),
+            'reinforcement_episodes': len(self.reinforcement_episodes)
         }
         
         # Add validation summary if available
@@ -894,3 +972,317 @@ class SequencePredictor:
             model_info['validation_summary'] = self.get_validation_summary()
         
         return model_info
+    
+    def create_supervised_training_sets(self, base_sequences, target_size=30):
+        """
+        Create supervised learning training sets with high-quality sequence pairs.
+        Maintains 20-50 sets as requested by user.
+        """
+        if not base_sequences or len(base_sequences) < 10:
+            raise ValueError("Need at least 10 base sequences to create supervised training sets")
+        
+        # Clear existing sets
+        self.supervised_training_sets.clear()
+        
+        # Generate diverse training sets
+        for i in range(min(50, max(20, target_size))):  # Ensure 20-50 sets
+            training_set = {
+                'id': f"supervised_set_{i+1}",
+                'input_sequences': [],
+                'target_sequences': [],
+                'quality_score': 0.0,
+                'pattern_type': None,
+                'created_at': pd.Timestamp.now()
+            }
+            
+            # Select base sequences for this set
+            if len(base_sequences) >= 8:
+                selected_indices = np.random.choice(len(base_sequences), 8, replace=False)
+                selected_sequences = [base_sequences[idx] for idx in selected_indices]
+            else:
+                selected_sequences = base_sequences.copy()
+            
+            # Create input-target pairs using different strategies
+            strategy = i % 4  # Rotate through 4 strategies
+            
+            if strategy == 0:  # Sequential pattern learning
+                training_set['pattern_type'] = 'sequential'
+                for j in range(len(selected_sequences) - 1):
+                    training_set['input_sequences'].append(selected_sequences[j])
+                    training_set['target_sequences'].append(selected_sequences[j + 1])
+            
+            elif strategy == 1:  # Statistical variation learning
+                training_set['pattern_type'] = 'statistical'
+                for seq in selected_sequences:
+                    training_set['input_sequences'].append(seq)
+                    # Create target by statistical analysis
+                    target = self._generate_statistical_target(seq, base_sequences)
+                    training_set['target_sequences'].append(target)
+            
+            elif strategy == 2:  # Position-based pattern learning
+                training_set['pattern_type'] = 'positional'
+                for seq in selected_sequences:
+                    training_set['input_sequences'].append(seq)
+                    # Create target based on position patterns
+                    target = self._generate_positional_target(seq, base_sequences)
+                    training_set['target_sequences'].append(target)
+            
+            else:  # Reinforcement learning guided targets
+                training_set['pattern_type'] = 'reinforcement'
+                for seq in selected_sequences:
+                    training_set['input_sequences'].append(seq)
+                    # Use RL-discovered patterns if available
+                    target = self._generate_rl_guided_target(seq, base_sequences)
+                    training_set['target_sequences'].append(target)
+            
+            # Calculate quality score
+            training_set['quality_score'] = self._calculate_set_quality(training_set)
+            
+            self.supervised_training_sets.append(training_set)
+        
+        # Sort by quality and keep best performing sets
+        self.supervised_training_sets.sort(key=lambda x: x['quality_score'], reverse=True)
+        
+        return len(self.supervised_training_sets)
+    
+    def _generate_statistical_target(self, input_seq, all_sequences):
+        """Generate target sequence using statistical analysis."""
+        # Analyze frequency patterns in all sequences
+        position_stats = {}
+        for pos in range(7):
+            pos_numbers = [seq[pos] for seq in all_sequences]
+            position_stats[pos] = {
+                'mean': np.mean(pos_numbers),
+                'std': np.std(pos_numbers),
+                'mode': max(set(pos_numbers), key=pos_numbers.count)
+            }
+        
+        # Generate target based on statistical patterns
+        target = []
+        for pos in range(7):
+            # Use weighted combination of input and statistical patterns
+            input_val = input_seq[pos]
+            stat_mean = position_stats[pos]['mean']
+            stat_std = position_stats[pos]['std']
+            
+            # Generate new value with slight bias toward statistical patterns
+            noise = np.random.normal(0, stat_std * 0.3)
+            new_val = (input_val * 0.6 + stat_mean * 0.4) + noise
+            new_val = max(1, min(52, round(new_val)))
+            target.append(int(new_val))
+        
+        return target
+    
+    def _generate_positional_target(self, input_seq, all_sequences):
+        """Generate target based on positional patterns."""
+        target = []
+        
+        for pos in range(7):
+            # Find numbers that commonly appear at this position
+            pos_numbers = [seq[pos] for seq in all_sequences]
+            freq_dist = {}
+            for num in pos_numbers:
+                freq_dist[num] = freq_dist.get(num, 0) + 1
+            
+            # Select target number with probability proportional to frequency
+            if freq_dist:
+                numbers = list(freq_dist.keys())
+                weights = list(freq_dist.values())
+                selected = np.random.choice(numbers, p=np.array(weights)/sum(weights))
+            else:
+                selected = input_seq[pos]  # Fallback
+            
+            target.append(int(selected))
+        
+        return target
+    
+    def _generate_rl_guided_target(self, input_seq, all_sequences):
+        """Generate target using reinforcement learning patterns."""
+        if not self.reinforcement_episodes:
+            # Fallback to statistical if no RL data
+            return self._generate_statistical_target(input_seq, all_sequences)
+        
+        # Use successful RL episodes to guide target generation
+        successful_episodes = [ep for ep in self.reinforcement_episodes if ep['reward'] > 3.0]
+        
+        if not successful_episodes:
+            return self._generate_statistical_target(input_seq, all_sequences)
+        
+        # Generate target based on successful RL patterns
+        target = []
+        for pos in range(7):
+            # Collect numbers from successful episodes at this position
+            successful_numbers = [ep['predicted_sequence'][pos] for ep in successful_episodes 
+                                if len(ep['predicted_sequence']) > pos]
+            
+            if successful_numbers:
+                # Use weighted selection favoring more recent successes
+                weights = [ep['reward'] for ep in successful_episodes[-len(successful_numbers):]]
+                selected = np.random.choice(successful_numbers, 
+                                          p=np.array(weights)/sum(weights))
+            else:
+                selected = input_seq[pos]  # Fallback
+            
+            target.append(int(selected))
+        
+        return target
+    
+    def _calculate_set_quality(self, training_set):
+        """Calculate quality score for a training set."""
+        if not training_set['input_sequences'] or not training_set['target_sequences']:
+            return 0.0
+        
+        # Quality factors
+        diversity_score = self._calculate_diversity_score(training_set['input_sequences'])
+        pattern_consistency = self._calculate_pattern_consistency(
+            training_set['input_sequences'], training_set['target_sequences'])
+        size_score = min(1.0, len(training_set['input_sequences']) / 10.0)
+        
+        # Weighted combination
+        quality = (diversity_score * 0.4 + pattern_consistency * 0.4 + size_score * 0.2)
+        return quality
+    
+    def _calculate_diversity_score(self, sequences):
+        """Calculate diversity score for sequences."""
+        if not sequences or len(sequences) < 2:
+            return 0.0
+        
+        # Calculate variance across all numbers
+        all_numbers = [num for seq in sequences for num in seq]
+        if not all_numbers:
+            return 0.0
+        
+        # Normalize variance to 0-1 scale
+        variance = np.var(all_numbers)
+        max_variance = np.var(range(1, 53))  # Maximum possible variance for 1-52
+        diversity = min(1.0, variance / max_variance)
+        
+        return diversity
+    
+    def _calculate_pattern_consistency(self, input_seqs, target_seqs):
+        """Calculate consistency of patterns between input and target sequences."""
+        if len(input_seqs) != len(target_seqs) or not input_seqs:
+            return 0.0
+        
+        consistency_scores = []
+        for inp, tgt in zip(input_seqs, target_seqs):
+            # Measure how well target follows patterns in input
+            correlation = np.corrcoef(inp, tgt)[0, 1] if len(inp) == len(tgt) else 0
+            # Handle NaN correlation
+            if np.isnan(correlation):
+                correlation = 0
+            consistency_scores.append(abs(correlation))
+        
+        return np.mean(consistency_scores) if consistency_scores else 0.0
+    
+    def add_reinforcement_episode(self, predicted_sequence, actual_sequence, 
+                                 prediction_confidence=None, metadata=None):
+        """
+        Add a reinforcement learning episode with reward calculation.
+        """
+        # Calculate reward based on match quality
+        matches = self._calculate_matches(predicted_sequence, actual_sequence)
+        match_count = matches['exact_matches']
+        
+        # Determine reward
+        if match_count == 7:
+            reward = self.reward_system['exact_match']
+        elif match_count == 6:
+            reward = self.reward_system['partial_match_6']
+        elif match_count == 5:
+            reward = self.reward_system['partial_match_5']
+        elif match_count == 4:
+            reward = self.reward_system['partial_match_4']
+        elif match_count == 3:
+            reward = self.reward_system['partial_match_3']
+        else:
+            reward = self.reward_system['low_match']
+        
+        # Boost reward if prediction had high confidence
+        if prediction_confidence and prediction_confidence > self.confidence_threshold:
+            reward *= 1.2  # 20% boost for confident predictions
+        
+        episode = {
+            'predicted_sequence': predicted_sequence,
+            'actual_sequence': actual_sequence,
+            'reward': reward,
+            'match_count': match_count,
+            'confidence': prediction_confidence,
+            'timestamp': pd.Timestamp.now(),
+            'metadata': metadata or {}
+        }
+        
+        self.reinforcement_episodes.append(episode)
+        
+        # Keep only recent episodes (last 100 for memory efficiency)
+        if len(self.reinforcement_episodes) > 100:
+            self.reinforcement_episodes = self.reinforcement_episodes[-100:]
+        
+        # Update pattern memory based on successful episodes
+        if reward > 1.0:  # Only learn from reasonably successful episodes
+            self._update_pattern_memory(predicted_sequence, actual_sequence, reward)
+        
+        return episode
+    
+    def _update_pattern_memory(self, predicted_sequence, actual_sequence, reward):
+        """Update pattern memory with successful patterns."""
+        # Update position frequency patterns
+        for pos, (pred_num, actual_num) in enumerate(zip(predicted_sequence, actual_sequence)):
+            pos_key = f"pos_{pos}"
+            if pos_key not in self.accuracy_boosters['position_frequency']:
+                self.accuracy_boosters['position_frequency'][pos_key] = {}
+            
+            # Record successful numbers at this position
+            if actual_num not in self.accuracy_boosters['position_frequency'][pos_key]:
+                self.accuracy_boosters['position_frequency'][pos_key][actual_num] = 0
+            self.accuracy_boosters['position_frequency'][pos_key][actual_num] += reward
+        
+        # Update sequence patterns
+        seq_pattern = tuple(actual_sequence)
+        if seq_pattern not in self.accuracy_boosters['sequence_patterns']:
+            self.accuracy_boosters['sequence_patterns'][seq_pattern] = 0
+        self.accuracy_boosters['sequence_patterns'][seq_pattern] += reward
+        
+        # Update number relationships (pairs)
+        for i in range(len(actual_sequence) - 1):
+            for j in range(i + 1, len(actual_sequence)):
+                pair = tuple(sorted([actual_sequence[i], actual_sequence[j]]))
+                if pair not in self.accuracy_boosters['number_relationships']:
+                    self.accuracy_boosters['number_relationships'][pair] = 0
+                self.accuracy_boosters['number_relationships'][pair] += reward
+    
+    def get_reinforcement_summary(self):
+        """Get summary of reinforcement learning performance."""
+        if not self.reinforcement_episodes:
+            return {'message': 'No reinforcement learning episodes recorded'}
+        
+        episodes = self.reinforcement_episodes
+        total_episodes = len(episodes)
+        total_reward = sum(ep['reward'] for ep in episodes)
+        avg_reward = total_reward / total_episodes
+        
+        # Performance by match count
+        match_distribution = {}
+        for ep in episodes:
+            count = ep['match_count']
+            match_distribution[count] = match_distribution.get(count, 0) + 1
+        
+        # Recent performance trend (last 10 episodes)
+        recent_episodes = episodes[-10:] if len(episodes) >= 10 else episodes
+        recent_avg_reward = sum(ep['reward'] for ep in recent_episodes) / len(recent_episodes)
+        
+        # Success rate (episodes with positive reward)
+        successful_episodes = [ep for ep in episodes if ep['reward'] > 0]
+        success_rate = len(successful_episodes) / total_episodes * 100
+        
+        return {
+            'total_episodes': total_episodes,
+            'total_reward': total_reward,
+            'average_reward': avg_reward,
+            'recent_average_reward': recent_avg_reward,
+            'success_rate': success_rate,
+            'match_distribution': match_distribution,
+            'best_episode': max(episodes, key=lambda x: x['reward']) if episodes else None,
+            'pattern_discoveries': len(self.accuracy_boosters['sequence_patterns']),
+            'position_insights': len(self.accuracy_boosters['position_frequency'])
+        }

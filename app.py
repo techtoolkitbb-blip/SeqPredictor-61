@@ -349,6 +349,10 @@ def main():
         st.session_state.current_page = "Data Upload"
     if st.sidebar.button("🤖 Model Training", use_container_width=True):
         st.session_state.current_page = "Model Training"
+    if st.sidebar.button("🎓 Supervised Learning", use_container_width=True):
+        st.session_state.current_page = "Supervised Learning"
+    if st.sidebar.button("🧠 Reinforcement Learning", use_container_width=True):
+        st.session_state.current_page = "Reinforcement Learning"
     if st.sidebar.button("🔮 Predictions", use_container_width=True):
         st.session_state.current_page = "Predictions"
     if st.sidebar.button("🎯 Results Checker", use_container_width=True):
@@ -370,6 +374,10 @@ def main():
         data_upload_page()
     elif page == "Model Training":
         model_training_page()
+    elif page == "Supervised Learning":
+        supervised_learning_page()
+    elif page == "Reinforcement Learning":
+        reinforcement_learning_page()
     elif page == "Predictions":
         predictions_page()
     elif page == "Results Checker":
@@ -2152,6 +2160,294 @@ def retraining_monitor_page():
             st.info("🟡 **Moderate performance**: Continue adding validation data to improve accuracy.")
         else:
             st.success("🟢 **Good performance**: Model is learning well from the feedback loop!")
+
+def supervised_learning_page():
+    """
+    Supervised Learning page for creating and managing training sets.
+    """
+    st.header("🎓 Supervised Learning Training Sets")
+    
+    if not st.session_state.model_trained:
+        st.warning("Please train a model first to use supervised learning features.")
+        return
+    
+    st.write("Create high-quality training sets to improve prediction accuracy through supervised learning.")
+    
+    # Current training sets overview
+    model_info = st.session_state.model.get_model_info()
+    supervised_count = model_info.get('supervised_sets_count', 0)
+    
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("Training Sets", supervised_count)
+    with col2:
+        st.metric("Base Sequences", len(st.session_state.training_data))
+    with col3:
+        training_required = max(0, 10 - len(st.session_state.training_data))
+        st.metric("Min. Sequences Needed", training_required)
+    
+    # Create supervised training sets
+    if len(st.session_state.training_data) >= 10:
+        st.subheader("🔧 Create Training Sets")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            target_sets = st.slider("Number of Sets to Create", 
+                                   min_value=20, max_value=50, value=30,
+                                   help="Creates 20-50 training sets as requested")
+        with col2:
+            if st.button("🚀 Generate Training Sets", type="primary"):
+                with st.spinner("Creating supervised learning training sets..."):
+                    try:
+                        sets_created = st.session_state.model.create_supervised_training_sets(
+                            st.session_state.training_data, target_sets)
+                        st.success(f"Created {sets_created} supervised training sets!")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error creating training sets: {str(e)}")
+        
+        # Display training sets information
+        if hasattr(st.session_state.model, 'supervised_training_sets') and st.session_state.model.supervised_training_sets:
+            st.subheader("📊 Training Sets Overview")
+            
+            sets_data = []
+            for training_set in st.session_state.model.supervised_training_sets[:10]:  # Show top 10
+                sets_data.append({
+                    'Set ID': training_set['id'],
+                    'Pattern Type': training_set['pattern_type'],
+                    'Input Sequences': len(training_set['input_sequences']),
+                    'Quality Score': f"{training_set['quality_score']:.3f}",
+                    'Created': training_set['created_at'].strftime('%H:%M')
+                })
+            
+            sets_df = pd.DataFrame(sets_data)
+            st.dataframe(sets_df, use_container_width=True)
+            
+            # Quality distribution chart
+            quality_scores = [s['quality_score'] for s in st.session_state.model.supervised_training_sets]
+            
+            fig = go.Figure()
+            fig.add_trace(go.Histogram(
+                x=quality_scores,
+                nbinsx=20,
+                name='Quality Score Distribution',
+                marker_color='lightblue'
+            ))
+            fig.update_layout(
+                title='Training Set Quality Distribution',
+                xaxis_title='Quality Score',
+                yaxis_title='Count'
+            )
+            st.plotly_chart(fig, use_container_width=True)
+            
+            # Pattern type distribution
+            pattern_types = [s['pattern_type'] for s in st.session_state.model.supervised_training_sets]
+            pattern_counts = pd.Series(pattern_types).value_counts()
+            
+            fig_pie = go.Figure()
+            fig_pie.add_trace(go.Pie(
+                labels=pattern_counts.index,
+                values=pattern_counts.values,
+                title="Training Set Pattern Types"
+            ))
+            st.plotly_chart(fig_pie, use_container_width=True)
+            
+    else:
+        st.info(f"Need at least 10 training sequences to create supervised learning sets. Current: {len(st.session_state.training_data)}")
+        st.write("Add more sequences in the Data Entry or Data Upload pages.")
+
+def reinforcement_learning_page():
+    """
+    Reinforcement Learning page for managing RL episodes and rewards.
+    """
+    st.header("🧠 Reinforcement Learning Dashboard")
+    
+    if not st.session_state.model_trained:
+        st.warning("Please train a model first to use reinforcement learning features.")
+        return
+    
+    st.write("Track and analyze reinforcement learning episodes to improve prediction accuracy through reward-based learning.")
+    
+    # RL overview metrics
+    model_info = st.session_state.model.get_model_info()
+    rl_episodes = model_info.get('reinforcement_episodes', 0)
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("RL Episodes", rl_episodes)
+    with col2:
+        if hasattr(st.session_state.model, 'reinforcement_episodes') and st.session_state.model.reinforcement_episodes:
+            avg_reward = np.mean([ep['reward'] for ep in st.session_state.model.reinforcement_episodes])
+            st.metric("Avg Reward", f"{avg_reward:.2f}")
+        else:
+            st.metric("Avg Reward", "0.00")
+    with col3:
+        if hasattr(st.session_state.model, 'reinforcement_episodes') and st.session_state.model.reinforcement_episodes:
+            successful = len([ep for ep in st.session_state.model.reinforcement_episodes if ep['reward'] > 0])
+            success_rate = (successful / len(st.session_state.model.reinforcement_episodes)) * 100
+            st.metric("Success Rate", f"{success_rate:.1f}%")
+        else:
+            st.metric("Success Rate", "0.0%")
+    with col4:
+        pattern_count = 0
+        if hasattr(st.session_state.model, 'accuracy_boosters'):
+            pattern_count = len(st.session_state.model.accuracy_boosters.get('sequence_patterns', {}))
+        st.metric("Patterns Learned", pattern_count)
+    
+    # Add RL episode manually
+    st.subheader("➕ Add Reinforcement Learning Episode")
+    
+    with st.form("rl_episode_form"):
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            predicted_input = st.text_input(
+                "Predicted Sequence (7 numbers)",
+                placeholder="e.g., 7, 12, 23, 31, 42, 48, 52"
+            )
+        
+        with col2:
+            actual_input = st.text_input(
+                "Actual Results (7 numbers)",
+                placeholder="e.g., 5, 15, 25, 35, 45, 50, 2"
+            )
+        
+        confidence = st.slider("Prediction Confidence", 0.0, 1.0, 0.5, 0.1)
+        
+        submitted = st.form_submit_button("Add RL Episode")
+        
+        if submitted:
+            try:
+                # Parse sequences
+                predicted_seq = st.session_state.data_handler.parse_sequence_input(predicted_input)
+                actual_seq = st.session_state.data_handler.parse_sequence_input(actual_input)
+                
+                # Add RL episode
+                episode = st.session_state.model.add_reinforcement_episode(
+                    predicted_seq, actual_seq, confidence
+                )
+                
+                reward = episode['reward']
+                match_count = episode['match_count']
+                
+                if reward > 0:
+                    st.success(f"Episode added! Reward: {reward:.2f}, Matches: {match_count}/7")
+                else:
+                    st.info(f"Episode added. Reward: {reward:.2f}, Matches: {match_count}/7")
+                
+                st.rerun()
+                
+            except Exception as e:
+                st.error(f"Error adding episode: {str(e)}")
+    
+    # RL Performance Analysis
+    if hasattr(st.session_state.model, 'reinforcement_episodes') and st.session_state.model.reinforcement_episodes:
+        st.subheader("📊 RL Performance Analysis")
+        
+        episodes = st.session_state.model.reinforcement_episodes
+        
+        # Reward over time
+        rewards = [ep['reward'] for ep in episodes]
+        match_counts = [ep['match_count'] for ep in episodes]
+        
+        fig = go.Figure()
+        
+        # Reward trend
+        fig.add_trace(go.Scatter(
+            x=list(range(1, len(rewards) + 1)),
+            y=rewards,
+            mode='lines+markers',
+            name='Reward',
+            line=dict(color='blue'),
+            yaxis='y'
+        ))
+        
+        # Match count trend
+        fig.add_trace(go.Scatter(
+            x=list(range(1, len(match_counts) + 1)),
+            y=match_counts,
+            mode='lines+markers',
+            name='Match Count',
+            line=dict(color='green'),
+            yaxis='y2'
+        ))
+        
+        fig.update_layout(
+            title='Reinforcement Learning Progress',
+            xaxis_title='Episode',
+            yaxis=dict(title='Reward', side='left'),
+            yaxis2=dict(title='Match Count', side='right', overlaying='y', range=[0, 7])
+        )
+        
+        st.plotly_chart(fig, use_container_width=True)
+        
+        # Recent episodes table
+        st.subheader("📝 Recent RL Episodes")
+        recent_episodes = episodes[-10:]  # Last 10 episodes
+        
+        episode_data = []
+        for i, ep in enumerate(recent_episodes):
+            episode_data.append({
+                'Episode': len(episodes) - len(recent_episodes) + i + 1,
+                'Predicted': ', '.join(map(str, ep['predicted_sequence'])),
+                'Actual': ', '.join(map(str, ep['actual_sequence'])),
+                'Matches': ep['match_count'],
+                'Reward': f"{ep['reward']:.2f}",
+                'Confidence': f"{ep.get('confidence', 0):.2f}",
+                'Time': ep['timestamp'].strftime('%H:%M')
+            })
+        
+        episodes_df = pd.DataFrame(episode_data)
+        st.dataframe(episodes_df, use_container_width=True)
+        
+        # Get RL summary
+        try:
+            rl_summary = st.session_state.model.get_reinforcement_summary()
+            
+            st.subheader("🎯 RL Summary Statistics")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                st.write("**Match Distribution:**")
+                if 'match_distribution' in rl_summary:
+                    for matches, count in sorted(rl_summary['match_distribution'].items()):
+                        st.write(f"- {matches} matches: {count} episodes")
+                
+                st.write(f"**Pattern Discoveries:** {rl_summary.get('pattern_discoveries', 0)}")
+                st.write(f"**Position Insights:** {rl_summary.get('position_insights', 0)}")
+            
+            with col2:
+                if 'best_episode' in rl_summary and rl_summary['best_episode']:
+                    best_ep = rl_summary['best_episode']
+                    st.write("**Best Episode:**")
+                    st.write(f"- Reward: {best_ep['reward']:.2f}")
+                    st.write(f"- Matches: {best_ep['match_count']}/7")
+                    st.write(f"- Predicted: {', '.join(map(str, best_ep['predicted_sequence']))}")
+        
+        except Exception as e:
+            st.error(f"Error getting RL summary: {str(e)}")
+    
+    else:
+        st.info("No reinforcement learning episodes recorded yet. Add episodes above to start learning!")
+    
+    # Learning recommendations
+    st.subheader("💡 RL Recommendations")
+    
+    if rl_episodes == 0:
+        st.info("Start adding prediction-outcome pairs to enable reinforcement learning!")
+    elif rl_episodes < 10:
+        st.info("Add more episodes (target: 10+) to see meaningful learning patterns.")
+    else:
+        if hasattr(st.session_state.model, 'reinforcement_episodes'):
+            recent_rewards = [ep['reward'] for ep in st.session_state.model.reinforcement_episodes[-5:]]
+            avg_recent = np.mean(recent_rewards) if recent_rewards else 0
+            
+            if avg_recent > 3.0:
+                st.success("Excellent progress! The model is learning effectively from rewards.")
+            elif avg_recent > 1.0:
+                st.info("Good learning progress. Continue adding episodes to improve further.")
+            else:
+                st.warning("Consider reviewing prediction strategies - recent rewards are low.")
 
 if __name__ == "__main__":
     main()
