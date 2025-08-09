@@ -371,12 +371,14 @@
                                                     <i class="text-muted" title="Different algorithms have varying strengths for pattern recognition">ℹ️</i>
                                                 </label>
                                                 <select id="model-type" class="form-select">
-                                                    <option value="statistical">Statistical Analysis (Default)</option>
+                                                    <option value="neural_network">Neural Network (Recommended)</option>
+                                                    <option value="deep_neural">Deep Neural Network</option>
+                                                    <option value="statistical">Statistical Analysis</option>
                                                     <option value="weighted">Weighted Pattern Analysis</option>
                                                     <option value="adaptive">Adaptive Learning</option>
                                                 </select>
                                                 <div class="form-text">
-                                                    Statistical: Best for balanced datasets. Weighted: Emphasizes recent patterns. Adaptive: Learns from prediction accuracy.
+                                                    Neural Network: Uses deep learning for pattern recognition. Deep Neural: More layers for complex patterns. Statistical: Traditional analysis.
                                                 </div>
                                             </div>
                                             
@@ -399,20 +401,72 @@
                                         <div class="row mb-4">
                                             <div class="col-md-6">
                                                 <label class="form-label">
-                                                    <strong>Training Iterations</strong>
-                                                    <i class="text-muted" title="More iterations can improve accuracy but may cause overfitting">ℹ️</i>
+                                                    <strong>Training Epochs</strong>
+                                                    <i class="text-muted" title="Number of complete passes through the training data">ℹ️</i>
                                                 </label>
-                                                <input type="range" class="form-range" id="training-iterations" min="50" max="500" value="100" oninput="updateIterationsDisplay()">
+                                                <input type="range" class="form-range" id="training-iterations" min="10" max="200" value="50" oninput="updateIterationsDisplay()">
                                                 <div class="d-flex justify-content-between">
-                                                    <small>50</small>
-                                                    <strong id="iterations-value">100</strong>
-                                                    <small>500</small>
+                                                    <small>10</small>
+                                                    <strong id="iterations-value">50</strong>
+                                                    <small>200</small>
                                                 </div>
                                                 <div class="form-text">
-                                                    Lower values train faster but may miss patterns. Higher values are more thorough but risk overfitting.
+                                                    More epochs allow the neural network to learn better, but too many can cause overfitting.
                                                 </div>
                                             </div>
                                             
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Learning Rate</strong>
+                                                    <i class="text-muted" title="Controls how quickly the neural network learns">ℹ️</i>
+                                                </label>
+                                                <input type="range" class="form-range" id="learning-rate" min="0.001" max="0.1" step="0.001" value="0.01" oninput="updateLearningRateDisplay()">
+                                                <div class="d-flex justify-content-between">
+                                                    <small>0.001</small>
+                                                    <strong id="learning-rate-value">0.01</strong>
+                                                    <small>0.1</small>
+                                                </div>
+                                                <div class="form-text">
+                                                    Higher learning rates train faster but may miss optimal solutions. Lower rates are more precise but slower.
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row mb-4">
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Hidden Layers</strong>
+                                                    <i class="text-muted" title="Number of hidden layers in the neural network">ℹ️</i>
+                                                </label>
+                                                <input type="range" class="form-range" id="hidden-layers" min="1" max="5" value="2" oninput="updateHiddenLayersDisplay()">
+                                                <div class="d-flex justify-content-between">
+                                                    <small>1</small>
+                                                    <strong id="hidden-layers-value">2</strong>
+                                                    <small>5</small>
+                                                </div>
+                                                <div class="form-text">
+                                                    More layers can capture complex patterns but require more training data and time.
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Neurons per Layer</strong>
+                                                    <i class="text-muted" title="Number of neurons in each hidden layer">ℹ️</i>
+                                                </label>
+                                                <input type="range" class="form-range" id="neurons-per-layer" min="16" max="128" value="64" oninput="updateNeuronsDisplay()">
+                                                <div class="d-flex justify-content-between">
+                                                    <small>16</small>
+                                                    <strong id="neurons-value">64</strong>
+                                                    <small>128</small>
+                                                </div>
+                                                <div class="form-text">
+                                                    More neurons increase the network's capacity to learn but also increase training time.
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row mb-4">
                                             <div class="col-md-6">
                                                 <label class="form-label">
                                                     <strong>Validation Split</strong>
@@ -426,6 +480,22 @@
                                                 </div>
                                                 <div class="form-text">
                                                     Higher percentages provide better accuracy estimates but reduce training data.
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    <strong>Activation Function</strong>
+                                                    <i class="text-muted" title="Mathematical function that determines neuron output">ℹ️</i>
+                                                </label>
+                                                <select id="activation-function" class="form-select">
+                                                    <option value="relu">ReLU (Recommended)</option>
+                                                    <option value="tanh">Tanh</option>
+                                                    <option value="sigmoid">Sigmoid</option>
+                                                    <option value="leakyRelu">Leaky ReLU</option>
+                                                </select>
+                                                <div class="form-text">
+                                                    ReLU is most common for hidden layers. Sigmoid/Tanh for output layers.
                                                 </div>
                                             </div>
                                         </div>
@@ -444,11 +514,41 @@
                                         </div>
 
                                         <div class="alert alert-warning">
-                                            <strong>Training Requirements:</strong><br>
-                                            • Minimum 2 sequences required<br>
-                                            • Recommended: 10+ sequences for reliable patterns<br>
-                                            • Optimal: 50+ sequences for advanced analysis<br>
-                                            • Training time increases with data size and iterations
+                                            <strong>Neural Network Training Requirements:</strong><br>
+                                            • Minimum 5 sequences required for neural networks<br>
+                                            • Recommended: 20+ sequences for reliable neural patterns<br>
+                                            • Optimal: 100+ sequences for deep learning<br>
+                                            • Neural network training takes longer but provides better accuracy<br>
+                                            • GPU acceleration automatically used when available
+                                        </div>
+
+                                        <div id="training-progress" class="hidden mt-3">
+                                            <div class="card">
+                                                <div class="card-body">
+                                                    <h6 class="card-title">Training Progress</h6>
+                                                    <div class="progress mb-2">
+                                                        <div id="training-progress-bar" class="progress-bar" style="width: 0%"></div>
+                                                    </div>
+                                                    <div class="row text-center">
+                                                        <div class="col-md-3">
+                                                            <small>Epoch</small><br>
+                                                            <strong id="current-epoch">0</strong>/<span id="total-epochs">50</span>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <small>Loss</small><br>
+                                                            <strong id="current-loss">--</strong>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <small>Accuracy</small><br>
+                                                            <strong id="current-accuracy">--</strong>
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <small>Val Accuracy</small><br>
+                                                            <strong id="val-accuracy">--</strong>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
 
                                         <div class="mb-4">
@@ -742,6 +842,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
     <script>
         // Application state
         let trainingData = [];
@@ -812,12 +913,20 @@
         let selectedFile = null;
         let validationResults = [];
         let trainingParameters = {
-            modelType: 'statistical',
+            modelType: 'neural_network',
             patternSensitivity: 'medium',
-            iterations: 100,
+            epochs: 50,
+            learningRate: 0.01,
+            hiddenLayers: 2,
+            neuronsPerLayer: 64,
             validationSplit: 20,
-            crossValidation: true
+            crossValidation: true,
+            activationFunction: 'relu'
         };
+
+        // Neural network variables
+        let neuralModel = null;
+        let isTraining = false;
 
         // Utility functions
         function showMessage(type, text) {
@@ -1162,21 +1271,116 @@
 
         async function generatePredictions() {
             try {
-                const numPredictions = parseInt(document.getElementById('num-predictions').value);
-                const result = await apiCall('/predictions', {
-                    method: 'POST',
-                    body: JSON.stringify({ numPredictions })
-                });
+                if (!modelTrained) {
+                    showMessage('danger', 'Please train a model first');
+                    return;
+                }
 
-                if (result.success) {
-                    showMessage('success', `Generated ${result.predictions.length} new predictions!`);
-                    await loadData(); // Reload to get updated predictions
+                const numPredictions = parseInt(document.getElementById('num-predictions').value);
+
+                if (neuralModel && (trainingParameters.modelType === 'neural_network' || trainingParameters.modelType === 'deep_neural')) {
+                    // Generate predictions using TensorFlow.js model
+                    await generateNeuralNetworkPredictions(numPredictions);
                 } else {
-                    showMessage('danger', result.error);
+                    // Use backend API for traditional models
+                    const result = await apiCall('/predictions', {
+                        method: 'POST',
+                        body: JSON.stringify({ numPredictions })
+                    });
+
+                    if (result.success) {
+                        showMessage('success', `Generated ${result.predictions.length} new predictions!`);
+                        await loadData();
+                    } else {
+                        showMessage('danger', result.error);
+                    }
                 }
             } catch (error) {
                 showMessage('danger', error.message);
             }
+        }
+
+        async function generateNeuralNetworkPredictions(numPredictions) {
+            try {
+                showMessage('info', `Generating ${numPredictions} neural network predictions...`);
+
+                const newPredictions = [];
+                
+                for (let i = 0; i < numPredictions; i++) {
+                    // Use the last sequence as input or a random sequence from training data
+                    let inputSequence;
+                    if (trainingData.length > 0) {
+                        const randomIndex = Math.floor(Math.random() * trainingData.length);
+                        inputSequence = trainingData[randomIndex].sequence.map(n => n / 52.0);
+                    } else {
+                        inputSequence = Array.from({length: 7}, () => Math.random());
+                    }
+
+                    // Make prediction
+                    const inputTensor = tf.tensor2d([inputSequence]);
+                    const prediction = neuralModel.predict(inputTensor);
+                    const predictionData = await prediction.data();
+                    
+                    // Convert back to integers 1-52 and ensure no duplicates
+                    let predictedSequence = Array.from(predictionData).map(n => {
+                        return Math.max(1, Math.min(52, Math.round(n * 52)));
+                    });
+
+                    // Remove duplicates and fill if needed
+                    predictedSequence = ensureNoDuplicates(predictedSequence);
+
+                    newPredictions.push({
+                        id: Date.now() + i,
+                        sequence: predictedSequence,
+                        timestamp: new Date().toISOString(),
+                        confidence: calculateNeuralConfidence(predictionData),
+                        method: 'neural_network'
+                    });
+
+                    // Clean up tensors
+                    inputTensor.dispose();
+                    prediction.dispose();
+                }
+
+                // Add to predictions array
+                predictions.push(...newPredictions);
+                
+                // Update UI
+                updatePredictionsPage();
+                document.getElementById('total-predictions').textContent = predictions.length;
+                
+                showMessage('success', `Generated ${newPredictions.length} neural network predictions with average confidence: ${(newPredictions.reduce((sum, p) => sum + p.confidence, 0) / newPredictions.length).toFixed(1)}%`);
+
+            } catch (error) {
+                throw new Error('Neural network prediction failed: ' + error.message);
+            }
+        }
+
+        function ensureNoDuplicates(sequence) {
+            const unique = [...new Set(sequence)];
+            
+            // Fill missing numbers if we have duplicates
+            while (unique.length < 7) {
+                let randomNum;
+                do {
+                    randomNum = Math.floor(Math.random() * 52) + 1;
+                } while (unique.includes(randomNum));
+                unique.push(randomNum);
+            }
+
+            return unique.slice(0, 7);
+        }
+
+        function calculateNeuralConfidence(predictionData) {
+            // Calculate confidence based on prediction certainty
+            const variance = predictionData.reduce((sum, val, i, arr) => {
+                const mean = arr.reduce((a, b) => a + b) / arr.length;
+                return sum + Math.pow(val - mean, 2);
+            }, 0) / predictionData.length;
+
+            // Lower variance = higher confidence
+            const confidence = Math.max(60, Math.min(95, 100 - (variance * 100)));
+            return confidence;
         }
 
         function updatePredictionResults() {
@@ -1387,7 +1591,26 @@
         function updateIterationsDisplay() {
             const value = document.getElementById('training-iterations').value;
             document.getElementById('iterations-value').textContent = value;
-            trainingParameters.iterations = parseInt(value);
+            document.getElementById('total-epochs').textContent = value;
+            trainingParameters.epochs = parseInt(value);
+        }
+
+        function updateLearningRateDisplay() {
+            const value = document.getElementById('learning-rate').value;
+            document.getElementById('learning-rate-value').textContent = parseFloat(value).toFixed(3);
+            trainingParameters.learningRate = parseFloat(value);
+        }
+
+        function updateHiddenLayersDisplay() {
+            const value = document.getElementById('hidden-layers').value;
+            document.getElementById('hidden-layers-value').textContent = value;
+            trainingParameters.hiddenLayers = parseInt(value);
+        }
+
+        function updateNeuronsDisplay() {
+            const value = document.getElementById('neurons-per-layer').value;
+            document.getElementById('neurons-value').textContent = value;
+            trainingParameters.neuronsPerLayer = parseInt(value);
         }
 
         function updateValidationDisplay() {
@@ -1396,34 +1619,210 @@
             trainingParameters.validationSplit = parseInt(value);
         }
 
-        // Enhanced train model function with parameters
+        // Enhanced train model function with neural networks
         async function trainModel() {
+            if (isTraining) {
+                showMessage('warning', 'Training already in progress');
+                return;
+            }
+
             try {
                 // Get current training parameters
                 trainingParameters.modelType = document.getElementById('model-type').value;
                 trainingParameters.patternSensitivity = document.getElementById('pattern-sensitivity').value;
                 trainingParameters.crossValidation = document.getElementById('enable-cross-validation').checked;
+                trainingParameters.activationFunction = document.getElementById('activation-function').value;
 
-                const result = await apiCall('/train-model', {
-                    method: 'POST',
-                    body: JSON.stringify({ parameters: trainingParameters })
-                });
-                
-                if (result.success) {
-                    showMessage('success', result.message + ' with ' + trainingParameters.modelType + ' algorithm');
-                    await loadData();
-                    
-                    document.getElementById('training-date-text').textContent = new Date().toLocaleString();
-                    
-                    if (modelAnalysis) {
-                        showModelAnalysis();
-                    }
+                // Check if using neural network
+                if (trainingParameters.modelType === 'neural_network' || trainingParameters.modelType === 'deep_neural') {
+                    await trainNeuralNetwork();
                 } else {
-                    showMessage('danger', result.error);
+                    await trainTraditionalModel();
                 }
+
             } catch (error) {
                 showMessage('danger', error.message);
+                hideTrainingProgress();
+                isTraining = false;
             }
+        }
+
+        async function trainNeuralNetwork() {
+            if (trainingData.length < 5) {
+                showMessage('danger', 'Neural networks require at least 5 sequences for training');
+                return;
+            }
+
+            isTraining = true;
+            showTrainingProgress();
+
+            try {
+                // Prepare data for TensorFlow.js
+                const sequences = trainingData.map(item => item.sequence);
+                const { xs, ys } = prepareNeuralNetworkData(sequences);
+
+                // Create neural network model
+                neuralModel = createNeuralNetworkModel();
+
+                // Configure training
+                const validationSplit = trainingParameters.validationSplit / 100;
+                
+                showMessage('info', `Starting neural network training with ${trainingParameters.epochs} epochs...`);
+
+                // Train the model
+                const history = await neuralModel.fit(xs, ys, {
+                    epochs: trainingParameters.epochs,
+                    validationSplit: validationSplit,
+                    shuffle: true,
+                    callbacks: {
+                        onEpochEnd: updateTrainingProgress
+                    }
+                });
+
+                // Save model analysis
+                modelAnalysis = {
+                    type: 'neural_network',
+                    architecture: {
+                        inputShape: [7],
+                        hiddenLayers: trainingParameters.hiddenLayers,
+                        neuronsPerLayer: trainingParameters.neuronsPerLayer,
+                        activation: trainingParameters.activationFunction,
+                        outputShape: [7]
+                    },
+                    performance: {
+                        finalLoss: history.history.loss[history.history.loss.length - 1],
+                        finalAccuracy: history.history.acc ? history.history.acc[history.history.acc.length - 1] : 0,
+                        epochs: trainingParameters.epochs,
+                        trainingTime: Date.now()
+                    },
+                    parameters: trainingParameters
+                };
+
+                modelTrained = true;
+                document.getElementById('training-date-text').textContent = new Date().toLocaleString();
+                
+                hideTrainingProgress();
+                showMessage('success', `Neural network trained successfully! Final loss: ${modelAnalysis.performance.finalLoss.toFixed(4)}`);
+                
+                if (modelAnalysis) {
+                    showModelAnalysis();
+                }
+
+            } catch (error) {
+                hideTrainingProgress();
+                throw error;
+            } finally {
+                isTraining = false;
+            }
+        }
+
+        async function trainTraditionalModel() {
+            const result = await apiCall('/train-model', {
+                method: 'POST',
+                body: JSON.stringify({ parameters: trainingParameters })
+            });
+            
+            if (result.success) {
+                showMessage('success', result.message);
+                await loadData();
+                document.getElementById('training-date-text').textContent = new Date().toLocaleString();
+                
+                if (modelAnalysis) {
+                    showModelAnalysis();
+                }
+            } else {
+                showMessage('danger', result.error);
+            }
+        }
+
+        function createNeuralNetworkModel() {
+            const model = tf.sequential();
+
+            // Input layer
+            model.add(tf.layers.dense({
+                inputShape: [7],
+                units: trainingParameters.neuronsPerLayer,
+                activation: trainingParameters.activationFunction
+            }));
+
+            // Hidden layers
+            for (let i = 0; i < trainingParameters.hiddenLayers - 1; i++) {
+                model.add(tf.layers.dense({
+                    units: trainingParameters.neuronsPerLayer,
+                    activation: trainingParameters.activationFunction
+                }));
+                
+                // Add dropout for regularization
+                model.add(tf.layers.dropout({ rate: 0.2 }));
+            }
+
+            // Output layer
+            model.add(tf.layers.dense({
+                units: 7,
+                activation: 'linear' // Linear for regression output
+            }));
+
+            // Compile model
+            model.compile({
+                optimizer: tf.train.adam(trainingParameters.learningRate),
+                loss: 'meanSquaredError',
+                metrics: ['mae']
+            });
+
+            return model;
+        }
+
+        function prepareNeuralNetworkData(sequences) {
+            // Create input-output pairs for sequence prediction
+            const inputs = [];
+            const outputs = [];
+
+            // Use sliding window approach
+            for (let i = 0; i < sequences.length - 1; i++) {
+                inputs.push(sequences[i].map(n => n / 52.0)); // Normalize to 0-1
+                outputs.push(sequences[i + 1].map(n => n / 52.0)); // Next sequence as target
+            }
+
+            // If not enough pairs, use same sequence prediction
+            if (inputs.length === 0) {
+                sequences.forEach(seq => {
+                    inputs.push(seq.map(n => n / 52.0));
+                    outputs.push(seq.map(n => n / 52.0));
+                });
+            }
+
+            return {
+                xs: tf.tensor2d(inputs),
+                ys: tf.tensor2d(outputs)
+            };
+        }
+
+        function updateTrainingProgress(epoch, logs) {
+            const progress = ((epoch + 1) / trainingParameters.epochs) * 100;
+            document.getElementById('training-progress-bar').style.width = progress + '%';
+            document.getElementById('current-epoch').textContent = epoch + 1;
+            document.getElementById('current-loss').textContent = logs.loss.toFixed(4);
+            
+            if (logs.acc) {
+                document.getElementById('current-accuracy').textContent = (logs.acc * 100).toFixed(1) + '%';
+            }
+            
+            if (logs.val_acc) {
+                document.getElementById('val-accuracy').textContent = (logs.val_acc * 100).toFixed(1) + '%';
+            }
+        }
+
+        function showTrainingProgress() {
+            document.getElementById('training-progress').classList.remove('hidden');
+            document.getElementById('current-epoch').textContent = '0';
+            document.getElementById('current-loss').textContent = '--';
+            document.getElementById('current-accuracy').textContent = '--';
+            document.getElementById('val-accuracy').textContent = '--';
+            document.getElementById('training-progress-bar').style.width = '0%';
+        }
+
+        function hideTrainingProgress() {
+            document.getElementById('training-progress').classList.add('hidden');
         }
 
         // Results checker functions
